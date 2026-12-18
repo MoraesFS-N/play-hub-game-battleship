@@ -1,0 +1,121 @@
+import { isGameManifest, readBridgeMessage, sendBridgeMessage } from '@play-hub/game-sdk';
+import { canPlace, shipCells, type Ship, type Cell } from './placement';
+import './style.css';
+
+type Shot = { cell: Cell; result: 'MISS' | 'HIT' | 'SUNK' };
+type Match = { id: string; revision: number; rules: { boardSize: number; fleet: number[] }; state: { phase: 'SETUP' | 'IN_PROGRESS' | 'FINISHED'; yourTurn: boolean; winner: boolean; fleet: Ship[]; outgoing: Shot[]; incoming: Shot[]; opponentReady: boolean } };
+class RevisionConflict extends Error {}
+const names: Record<number, string> = { 5: 'Porta-aviões', 4: 'Encouraçado', 3: 'Navio', 2: 'Destroier' };
+const app = document.querySelector<HTMLElement>('#app');
+if (!app) throw new Error('Elemento principal ausente');
+const root: HTMLElement = app;
+let match: Match | null = null;
+let matchId = '', ticket = '';
+let ships: Ship[] = [];
+let horizontal = true, busy = false;
+let message = 'Aguardando o portal iniciar a partida...';
+let initialized = false;
+
+async function request(path: string, body?: unknown): Promise<Match> {
+  const headers: Record<string, string> = { 'X-Game-Ticket': ticket };
+  if (body) {
+    const csrf = await fetch('/api/auth/csrf', { credentials: 'same-origin' });
+    if (!csrf.ok) throw new Error('Sua sessão expirou.');
+    const token = await csrf.json() as { headerName: string; token: string };
+    headers[token.headerName] = token.token;
+    headers['Content-Type'] = 'application/json';
+  }
+  const response = await fetch('/api/battleship/game/' + matchId + path, { credentials: 'same-origin', headers, ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}) });
+  if (response.status === 409) throw new RevisionConflict('A partida mudou. Atualizando o tabuleiro.');
+  if (response.status === 401 || response.status === 403) throw new Error('Sua sessão ou ingresso expirou. Volte à sala e entre novamente.');
+  if (!response.ok) throw new Error('Não foi possível concluir a jogada. Tente novamente.');
+  return await response.json() as Match;
+}
+async function refresh(): Promise<void> {
+  if (!ticket || busy) return;
+  try { match = await request(''); render(); } catch (e) { message = e instanceof Error ? e.message : 'Erro de conexão.'; render(); }
+}
+async function command(type: 'PLACE_FLEET' | 'FIRE', value: Ship[] | Cell): Promise<void> {
+  if (!match || busy) return;
+  busy = true; render();
+  try {
+    const commandId = crypto.randomUUID();
+    const payload = () => ({ commandId, expectedRevision: match!.revision, type, fleet: type === 'PLACE_FLEET' ? value : null, target: type === 'FIRE' ? value : null });
+    try { match = await request('/commands', payload()); }
+    catch (e) {
+      if (!(e instanceof RevisionConflict)) throw e;
+      match = await request('');
+      const valid = type === 'PLACE_FLEET' ? match.state.phase === 'SETUP' && !match.state.fleet.length : match.state.phase === 'IN_PROGRESS' && match.state.yourTurn && !match.state.outgoing.some(s => s.cell.row === (value as Cell).row && s.cell.column === (value as Cell).column);
+      if (!valid) throw e;
+      match = await request('/commands', payload());
+    }
+    if (type === 'PLACE_FLEET') message = 'Frota confirmada! Aguardando seu adversário.';
+    else {
+      const cell = value as Cell;
+      const outcome = match.state.outgoing.find(s => s.cell.row === cell.row && s.cell.column === cell.column)?.result;
+      message = outcome === 'SUNK' ? '💥 Navio afundado!' : outcome === 'HIT' ? '🎯 Acertou um navio!' : '🌊 Água!';
+    }
+  } catch (e) { message = e instanceof Error ? e.message : 'Erro ao enviar jogada.'; }
+  finally { busy = false; render(); void refresh(); }
+}
+function board(label: string, size: number, occupied: Set<string>, shots: Shot[], clickable: boolean, click: (row: number, column: number) => void): HTMLElement {
+  const wrapper = document.createElement('section'); wrapper.className = 'panel';
+  const title = document.createElement('h2'); title.textContent = label; wrapper.append(title);
+  const grid = document.createElement('div'); grid.className = 'board'; grid.style.gridTemplateColumns = `1.5rem repeat(${size},1fr)`; grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', label);
+  const corner = document.createElement('span'); grid.append(corner);
+  for (let column = 0; column < size; column++) { const label = document.createElement('span'); label.className = 'axis'; label.textContent = String.fromCharCode(65 + column); grid.append(label); }
+  for (let row = 0; row < size; row++) for (let column = 0; column < size; column++) {
+    if (column === 0) { const label = document.createElement('span'); label.className = 'axis'; label.textContent = String(row + 1); grid.append(label); }
+    const key = `${row},${column}`, shot = shots.find(s => s.cell.row === row && s.cell.column === column), selected = occupied.has(key);
+    const button = document.createElement('button'); button.type = 'button';
+    button.className = `cell${selected ? ' occupied' : ''}${shot ? ' shot' : ''}`;
+    button.setAttribute('aria-label', `${String.fromCharCode(65 + column)}${row + 1}, ${shot ? shot.result === 'MISS' ? 'água' : shot.result === 'SUNK' ? 'navio afundado' : 'acerto' : selected ? 'navio' : 'não atingida'}`);
+    button.textContent = shot ? shot.result === 'MISS' ? '○' : '✕' : selected ? '■' : '';
+    button.disabled = !clickable || !!shot || busy;
+    button.addEventListener('click', () => click(row, column)); grid.append(button);
+  }
+  wrapper.append(grid); return wrapper;
+}
+function render(): void {
+  root.innerHTML = '<section class="shell"><header><p class="eyebrow">PLAY HUB · BATALHA NAVAL</p><h1>⚓ Batalha Naval</h1><p class="status" role="status"></p></header><div class="layout"></div><p class="feedback" role="status"></p><button type="button" class="secondary exit">← Voltar à sala</button></section>';
+  root.querySelector('.exit')!.addEventListener('click', () => { if (window.parent !== window) sendBridgeMessage(window.parent, location.origin, { protocolVersion: 1, type: 'GAME_EXIT_REQUESTED', requestId: crypto.randomUUID(), payload: {} }); });
+  root.querySelector<HTMLElement>('.feedback')!.textContent = message;
+  if (!match) return;
+  const current = match, size = current.rules.boardSize, state = current.state, fleet = current.rules.fleet;
+  const next = ships.length, own = state.fleet.length ? state.fleet : ships;
+  const occupied = new Set(own.flatMap(shipCells).map(c => `${c.row},${c.column}`));
+  root.querySelector<HTMLElement>('.status')!.textContent = state.phase === 'FINISHED' ? state.winner ? '🏆 Você venceu!' : 'Fim de jogo. Seu adversário venceu.' : state.phase === 'SETUP' ? state.fleet.length ? 'Aguardando a frota adversária.' : 'Posicione sua frota em segredo.' : state.yourTurn ? 'Seu turno: escolha onde disparar.' : 'Aguarde o turno do adversário.';
+  const layout = root.querySelector<HTMLElement>('.layout')!;
+  layout.append(board('Seu oceano', size, occupied, state.incoming, state.phase === 'SETUP' && !state.fleet.length && next < fleet.length, (row, column) => {
+    const ship: Ship = { start: { row, column }, horizontal, length: fleet[ships.length] };
+    if (!canPlace(ship, ships, size)) message = 'O navio precisa caber sem sobrepor outro.';
+    else { ships = [...ships, ship]; message = ships.length === fleet.length ? 'Frota posicionada. Confirme para começar.' : 'Posicione o próximo navio.'; }
+    render();
+  }));
+  if (state.phase === 'SETUP' && !state.fleet.length) {
+    const side = document.createElement('aside'); side.className = 'panel';
+    const title = document.createElement('h2'); title.textContent = 'Sua frota'; side.append(title);
+    const list = document.createElement('ol'); list.className = 'fleet';
+    fleet.forEach((length, i) => { const item = document.createElement('li'); item.textContent = `${i < next ? '✓' : '○'} ${names[length] ?? 'Navio'} · ${length} casas`; list.append(item); }); side.append(list);
+    const add = (text: string, disabled: boolean, fn: () => void, primary = false) => { const b = document.createElement('button'); b.type = 'button'; b.className = primary ? 'primary' : 'secondary'; b.textContent = text; b.disabled = disabled || busy; b.addEventListener('click', fn); side.append(b); };
+    add(`↻ Girar: ${horizontal ? 'horizontal' : 'vertical'}`, false, () => { horizontal = !horizontal; render(); });
+    add('↶ Desfazer último', !ships.length, () => { ships = ships.slice(0, -1); render(); });
+    add('Confirmar frota', ships.length !== fleet.length, () => { void command('PLACE_FLEET', ships); }, true); layout.append(side);
+  } else if (state.phase !== 'SETUP') {
+    layout.append(board('Oceano adversário', size, new Set(), state.outgoing, state.phase === 'IN_PROGRESS' && state.yourTurn, (row, column) => { void command('FIRE', { row, column }); }));
+  }
+}
+render();
+fetch('./game.json').then(r => r.json()).then(manifest => { if (!isGameManifest(manifest)) throw new Error('Manifesto inválido'); }).catch(() => { message = 'Não foi possível validar o jogo.'; render(); });
+if (window.parent !== window) {
+  const requestId = crypto.randomUUID();
+  window.addEventListener('message', event => {
+    const value = readBridgeMessage(event, location.origin, window.parent);
+    if (!value || value.type !== 'PLATFORM_INIT' || value.requestId !== requestId || initialized) return;
+    initialized = true; matchId = value.payload.matchId; ticket = value.payload.ticket;
+    sendBridgeMessage(window.parent, location.origin, { protocolVersion: 1, type: 'GAME_INITIALIZED', requestId, payload: {} });
+    message = 'Conectando à partida...'; render(); void refresh();
+  });
+  sendBridgeMessage(window.parent, location.origin, { protocolVersion: 1, type: 'GAME_READY', requestId, payload: {} });
+  window.setInterval(() => { void refresh(); }, 2500);
+} else { message = 'Abra este jogo pelo Play Hub para entrar em uma partida.'; render(); }
