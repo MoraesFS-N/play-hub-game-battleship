@@ -90,10 +90,13 @@ function board(size: number, ships: Ship[], occupied: Set<string>, incoming: Sho
     const key = `${row},${column}`, ownShot = outgoing.find(s => s.cell.row === row && s.cell.column === column), enemyShot = incoming.find(s => s.cell.row === row && s.cell.column === column), selected = occupied.has(key);
     const button = document.createElement('button'); button.type = 'button';
     button.className = `cell${selected ? ' occupied' : ''}${exploding?.key === key ? ' explosion' : ''}`;
-    const descriptions = [selected ? 'seu navio' : '', ownShot ? `seu disparo: ${resultName(ownShot)}` : '', enemyShot ? `disparo adversário: ${resultName(enemyShot)}` : ''].filter(Boolean);
+    const shots = [ownShot, enemyShot].filter((shot): shot is Shot => !!shot);
+    const descriptions = [selected ? 'seu navio' : '', ...new Set(shots.map(resultName))].filter(Boolean);
     button.setAttribute('aria-label', `${String.fromCharCode(65 + column)}${row + 1}, ${descriptions.join(', ') || 'não atingida'}`);
-    for (const [shot, owner] of [[ownShot, 'own'], [enemyShot, 'enemy']] as const) if (shot) {
-      const mark = document.createElement('span'); mark.className = `shot-mark ${owner} ${shot.result === 'MISS' ? 'miss' : 'hit'}`; mark.textContent = '✕'; mark.setAttribute('aria-hidden', 'true'); button.append(mark);
+    if (shots.length) {
+      const mark = document.createElement('span');
+      mark.className = `shot-mark ${shots.some(shot => shot.result !== 'MISS') ? 'hit' : 'miss'}`;
+      mark.setAttribute('aria-hidden', 'true'); button.append(mark);
     }
     button.disabled = !clickable || !!ownShot || busy;
     button.addEventListener('click', () => click(row, column)); grid.append(button);
@@ -108,7 +111,7 @@ function board(size: number, ships: Ship[], occupied: Set<string>, incoming: Sho
     overlay.setAttribute('aria-hidden', 'true'); overlay.append(image); grid.append(overlay);
   });
   wrapper.append(grid);
-  const legend = document.createElement('p'); legend.className = 'hint'; legend.textContent = 'Seu navio aparece na grade · X vermelho: acerto · X cinza: água · canto superior: seu disparo · canto inferior: disparo adversário'; wrapper.append(legend);
+  const legend = document.createElement('p'); legend.className = 'hint'; legend.textContent = 'Seu navio aparece na grade · X vermelho: acerto · X cinza: água'; wrapper.append(legend);
   return wrapper;
 }
 function render(): void {
