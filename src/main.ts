@@ -21,11 +21,19 @@ let ships: Ship[] = [];
 let horizontal = true, busy = false;
 let message = 'Aguardando o portal iniciar a partida...';
 let initialized = false;
-let popup: { text: string; result: Shot['result']; timer: number } | null = null;
+let popupTimer: number | undefined;
+let popupElement: HTMLElement | null = null;
+let refreshing = false;
 function showShotResult(result: Shot['result']): void {
-  if (popup) window.clearTimeout(popup.timer);
-  const text = result === 'SUNK' ? '💥 Navio afundado!' : result === 'HIT' ? '🎯 Acertou um navio!' : '🌊 Água!';
-  popup = { text, result, timer: window.setTimeout(() => { popup = null; render(); }, 2000) };
+  if (popupTimer !== undefined) window.clearTimeout(popupTimer);
+  popupElement?.remove();
+  const notice = document.createElement('div');
+  notice.className = `shot-popup ${result.toLowerCase()}`;
+  notice.setAttribute('role', 'status');
+  notice.textContent = result === 'SUNK' ? '💥 Navio afundado!' : result === 'HIT' ? '🎯 Acertou um navio!' : '🌊 Água!';
+  document.body.append(notice);
+  popupElement = notice;
+  popupTimer = window.setTimeout(() => { notice.remove(); if (popupElement === notice) popupElement = null; popupTimer = undefined; }, 2000);
 }
 let exploding: { key: string; timer: number } | null = null;
 function animateShot(cell: Cell): void {
@@ -50,10 +58,12 @@ async function request(path: string, body?: unknown): Promise<Match> {
   return await response.json() as Match;
 }
 async function refresh(): Promise<void> {
-  if (!ticket || busy) return;
+  if (!ticket || busy || refreshing) return;
+  refreshing = true;
   try {
-    const previous = match;
     const updated = await request('');
+    if (busy || (match && updated.id === match.id && updated.revision <= match.revision)) return;
+    const previous = match;
     if (previous && updated.id === previous.id) {
       const oldCells = new Set(previous.state.incoming.map(shot => `${shot.cell.row},${shot.cell.column}`));
       const latest = updated.state.incoming.filter(shot => !oldCells.has(`${shot.cell.row},${shot.cell.column}`));
@@ -64,6 +74,7 @@ async function refresh(): Promise<void> {
     }
     match = updated; render();
   } catch (e) { message = e instanceof Error ? e.message : 'Erro de conexão.'; render(); }
+  finally { refreshing = false; }
 }
 async function command(type: 'PLACE_FLEET' | 'FIRE', value: Ship[] | Cell): Promise<void> {
   if (!match || busy) return;
@@ -91,7 +102,7 @@ async function command(type: 'PLACE_FLEET' | 'FIRE', value: Ship[] | Cell): Prom
 }
 function board(size: number, ships: Ship[], sunkOpponentShips: RevealedShip[], occupied: Set<string>, incoming: Shot[], outgoing: Shot[], sharedShots: boolean, clickable: boolean, click: (row: number, column: number) => void): HTMLElement {
   const wrapper = document.createElement('section'); wrapper.className = 'panel';
-  const grid = document.createElement('div'); grid.className = 'board'; grid.style.gridTemplateColumns = `1.5rem repeat(${size},1fr)`; grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', 'Oceano compartilhado');
+  const grid = document.createElement('div'); grid.className = 'board'; grid.style.setProperty('--ocean-delay', `${-(performance.now() % 32000)}ms`); grid.style.gridTemplateColumns = `1.5rem repeat(${size},1fr)`; grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', 'Oceano compartilhado');
   const corner = document.createElement('span'); corner.style.gridColumn = '1'; corner.style.gridRow = '1'; grid.append(corner);
   for (let column = 0; column < size; column++) { const label = document.createElement('span'); label.className = 'axis'; label.style.gridColumn = String(column + 2); label.style.gridRow = '1'; label.textContent = String.fromCharCode(65 + column); grid.append(label); }
   const resultName = (shot: Shot) => shot.result === 'MISS' ? 'água' : shot.result === 'SUNK' ? 'navio afundado' : 'acerto';
@@ -131,7 +142,6 @@ function render(): void {
   root.innerHTML = '<section class="shell"><header><p class="eyebrow">PLAY HUB · BATALHA NAVAL</p><h1>⚓ Batalha Naval</h1><p class="status" role="status"></p></header><div class="layout"></div><p class="feedback" role="status"></p><button type="button" class="secondary exit">← Voltar à sala</button></section>';
   root.querySelector('.exit')!.addEventListener('click', () => { if (window.parent !== window) sendBridgeMessage(window.parent, location.origin, { protocolVersion: 1, type: 'GAME_EXIT_REQUESTED', requestId: crypto.randomUUID(), payload: {} }); });
   root.querySelector<HTMLElement>('.feedback')!.textContent = message;
-  if (popup) { const notice = document.createElement('div'); notice.className = `shot-popup ${popup.result.toLowerCase()}`; notice.setAttribute('role', 'status'); notice.textContent = popup.text; root.querySelector('.shell')!.append(notice); }
   if (!match) return;
   const current = match, size = current.rules.boardSize, state = current.state, fleet = current.rules.fleet;
   const next = ships.length, own = state.fleet.length ? state.fleet : ships;

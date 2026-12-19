@@ -15,3 +15,10 @@
 .shot-popup{position:fixed;z-index:10;top:15%;left:50%;transform:translateX(-50%);padding:.9rem 1.4rem;border:1px solid #7bdad8;border-radius:1rem;background:#082939f2;box-shadow:0 10px 35px #0009;color:#eaffff;font-size:clamp(1rem,3vw,1.4rem);font-weight:800;text-align:center;white-space:nowrap;pointer-events:none;animation:popup-arrive .2s ease-out}.shot-popup.hit,.shot-popup.sunk{border-color:#ff8b78}@keyframes popup-arrive{from{opacity:0;transform:translate(-50%,-12px) scale(.95)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
 .board{position:relative;background-color:#0d5b75;background-image:radial-gradient(ellipse 28px 10px at 28px 6px,transparent 60%,#7ce1e777 64%,#7ce1e777 72%,transparent 76%),radial-gradient(ellipse 35px 12px at 35px 8px,transparent 60%,#4fbedc77 64%,#4fbedc77 72%,transparent 76%),linear-gradient(150deg,#0d7290,#0a466f);background-size:95px 47px,135px 63px,100% 100%;animation:ocean-waves 6s linear infinite}.cell{background:#0b526c99}.cell.occupied{background:#558d8799}@keyframes ocean-waves{from{background-position:0 0,0 0,0 0}to{background-position:95px 0,-135px 0,0 0}}@media(prefers-reduced-motion:reduce){.board,.shot-popup{animation:none}}
 .panel{background:#0a1d2a}
+/* Original vector waves repeat horizontally, reversing smoothly in opposite layers. */
+.board{isolation:isolate;overflow:hidden;background:#12698e;animation:none}
+.board::before,.board::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:url('./assets/ocean-wave.svg');background-size:360px 180px;background-repeat:repeat;animation:wave-drift 16s ease-in-out infinite alternate;animation-delay:var(--ocean-delay,0ms)}
+.board::before{opacity:.60}.board::after{opacity:.24;transform:scaleX(-1) translateY(35px);animation-direction:alternate-reverse}
+.cell{background:#0b4f6999}.cell.occupied{background:#558d8799}
+@keyframes wave-drift{from{background-position:0 0}to{background-position:150px 0}}
+@media(prefers-reduced-motion:reduce){.board::before,.board::after{animation:none}}
