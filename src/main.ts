@@ -82,14 +82,15 @@ function board(size: number, ships: Ship[], occupied: Set<string>, incoming: Sho
   const wrapper = document.createElement('section'); wrapper.className = 'panel';
   const title = document.createElement('h2'); title.textContent = 'Oceano compartilhado'; wrapper.append(title);
   const grid = document.createElement('div'); grid.className = 'board'; grid.style.gridTemplateColumns = `1.5rem repeat(${size},1fr)`; grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', 'Oceano compartilhado');
-  const corner = document.createElement('span'); grid.append(corner);
-  for (let column = 0; column < size; column++) { const label = document.createElement('span'); label.className = 'axis'; label.textContent = String.fromCharCode(65 + column); grid.append(label); }
+  const corner = document.createElement('span'); corner.style.gridColumn = '1'; corner.style.gridRow = '1'; grid.append(corner);
+  for (let column = 0; column < size; column++) { const label = document.createElement('span'); label.className = 'axis'; label.style.gridColumn = String(column + 2); label.style.gridRow = '1'; label.textContent = String.fromCharCode(65 + column); grid.append(label); }
   const resultName = (shot: Shot) => shot.result === 'MISS' ? 'água' : shot.result === 'SUNK' ? 'navio afundado' : 'acerto';
   for (let row = 0; row < size; row++) for (let column = 0; column < size; column++) {
-    if (column === 0) { const label = document.createElement('span'); label.className = 'axis'; label.textContent = String(row + 1); grid.append(label); }
+    if (column === 0) { const label = document.createElement('span'); label.className = 'axis'; label.style.gridColumn = '1'; label.style.gridRow = String(row + 2); label.textContent = String(row + 1); grid.append(label); }
     const key = `${row},${column}`, ownShot = outgoing.find(s => s.cell.row === row && s.cell.column === column), enemyShot = incoming.find(s => s.cell.row === row && s.cell.column === column), selected = occupied.has(key);
     const button = document.createElement('button'); button.type = 'button';
     button.className = `cell${selected ? ' occupied' : ''}${exploding?.key === key ? ' explosion' : ''}`;
+    button.style.gridColumn = String(column + 2); button.style.gridRow = String(row + 2);
     const shots = [ownShot, enemyShot].filter((shot): shot is Shot => !!shot);
     const descriptions = [selected ? 'seu navio' : '', ...new Set(shots.map(resultName))].filter(Boolean);
     button.setAttribute('aria-label', `${String.fromCharCode(65 + column)}${row + 1}, ${descriptions.join(', ') || 'não atingida'}`);
