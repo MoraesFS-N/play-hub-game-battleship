@@ -21,6 +21,12 @@ let ships: Ship[] = [];
 let horizontal = true, busy = false;
 let message = 'Aguardando o portal iniciar a partida...';
 let initialized = false;
+let popup: { text: string; result: Shot['result']; timer: number } | null = null;
+function showShotResult(result: Shot['result']): void {
+  if (popup) window.clearTimeout(popup.timer);
+  const text = result === 'SUNK' ? '💥 Navio afundado!' : result === 'HIT' ? '🎯 Acertou um navio!' : '🌊 Água!';
+  popup = { text, result, timer: window.setTimeout(() => { popup = null; render(); }, 2000) };
+}
 let exploding: { key: string; timer: number } | null = null;
 function animateShot(cell: Cell): void {
   if (exploding) window.clearTimeout(exploding.timer);
@@ -53,7 +59,7 @@ async function refresh(): Promise<void> {
       const latest = updated.state.incoming.filter(shot => !oldCells.has(`${shot.cell.row},${shot.cell.column}`));
       if (latest.length) {
         animateShot(latest[latest.length - 1].cell);
-        if (latest.some(shot => shot.result === 'SUNK')) message = '💥 Um navio foi afundado!';
+        showShotResult(latest[latest.length - 1].result);
       }
     }
     match = updated; render();
@@ -78,14 +84,13 @@ async function command(type: 'PLACE_FLEET' | 'FIRE', value: Ship[] | Cell): Prom
       const cell = value as Cell;
       const outcome = match.state.outgoing.find(s => s.cell.row === cell.row && s.cell.column === cell.column)?.result;
       animateShot(cell);
-      message = outcome === 'SUNK' ? '💥 Navio afundado!' : outcome === 'HIT' ? '🎯 Acertou um navio!' : '🌊 Água!';
+      if (outcome) { message = ''; showShotResult(outcome); }
     }
   } catch (e) { message = e instanceof Error ? e.message : 'Erro ao enviar jogada.'; }
   finally { busy = false; render(); void refresh(); }
 }
 function board(size: number, ships: Ship[], sunkOpponentShips: RevealedShip[], occupied: Set<string>, incoming: Shot[], outgoing: Shot[], sharedShots: boolean, clickable: boolean, click: (row: number, column: number) => void): HTMLElement {
   const wrapper = document.createElement('section'); wrapper.className = 'panel';
-  const title = document.createElement('h2'); title.textContent = 'Oceano compartilhado'; wrapper.append(title);
   const grid = document.createElement('div'); grid.className = 'board'; grid.style.gridTemplateColumns = `1.5rem repeat(${size},1fr)`; grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', 'Oceano compartilhado');
   const corner = document.createElement('span'); corner.style.gridColumn = '1'; corner.style.gridRow = '1'; grid.append(corner);
   for (let column = 0; column < size; column++) { const label = document.createElement('span'); label.className = 'axis'; label.style.gridColumn = String(column + 2); label.style.gridRow = '1'; label.textContent = String.fromCharCode(65 + column); grid.append(label); }
@@ -99,13 +104,14 @@ function board(size: number, ships: Ship[], sunkOpponentShips: RevealedShip[], o
     const shots = [ownShot, enemyShot].filter((shot): shot is Shot => !!shot);
     const descriptions = [selected ? 'seu navio' : '', ...new Set(shots.map(resultName))].filter(Boolean);
     button.setAttribute('aria-label', `${String.fromCharCode(65 + column)}${row + 1}, ${descriptions.join(', ') || 'não atingida'}`);
+    button.disabled = !clickable || !!ownShot || (sharedShots && !!enemyShot) || busy;
+    button.addEventListener('click', () => click(row, column)); grid.append(button);
     if (shots.length) {
       const mark = document.createElement('span');
       mark.className = `shot-mark ${shots.some(shot => shot.result !== 'MISS') ? 'hit' : 'miss'}`;
-      mark.setAttribute('aria-hidden', 'true'); button.append(mark);
+      mark.style.gridColumn = String(column + 2); mark.style.gridRow = String(row + 2);
+      mark.setAttribute('aria-hidden', 'true'); grid.append(mark);
     }
-    button.disabled = !clickable || !!ownShot || (sharedShots && !!enemyShot) || busy;
-    button.addEventListener('click', () => click(row, column)); grid.append(button);
   }
   const models = [carrier, frigate, submarine, destroyer, hovercraft];
   const displayed = [...ships.map((ship, modelIndex) => ({ ship, modelIndex, revealed: false })), ...sunkOpponentShips.map(({ ship, modelIndex }) => ({ ship, modelIndex, revealed: true }))];
@@ -118,13 +124,14 @@ function board(size: number, ships: Ship[], sunkOpponentShips: RevealedShip[], o
     overlay.setAttribute('aria-hidden', 'true'); overlay.append(image); grid.append(overlay);
   });
   wrapper.append(grid);
-  const legend = document.createElement('p'); legend.className = 'hint'; legend.textContent = 'Seu navio aparece na grade · X vermelho: acerto · X cinza: água'; wrapper.append(legend);
+  const legend = document.createElement('p'); legend.className = 'hint legend'; legend.innerHTML = 'Seu navio aparece na grade <span class="legend-item"><span class="legend-x hit" aria-hidden="true">✕</span> Acerto</span><span class="legend-item"><span class="legend-x miss" aria-hidden="true">✕</span> Água</span>'; wrapper.append(legend);
   return wrapper;
 }
 function render(): void {
   root.innerHTML = '<section class="shell"><header><p class="eyebrow">PLAY HUB · BATALHA NAVAL</p><h1>⚓ Batalha Naval</h1><p class="status" role="status"></p></header><div class="layout"></div><p class="feedback" role="status"></p><button type="button" class="secondary exit">← Voltar à sala</button></section>';
   root.querySelector('.exit')!.addEventListener('click', () => { if (window.parent !== window) sendBridgeMessage(window.parent, location.origin, { protocolVersion: 1, type: 'GAME_EXIT_REQUESTED', requestId: crypto.randomUUID(), payload: {} }); });
   root.querySelector<HTMLElement>('.feedback')!.textContent = message;
+  if (popup) { const notice = document.createElement('div'); notice.className = `shot-popup ${popup.result.toLowerCase()}`; notice.setAttribute('role', 'status'); notice.textContent = popup.text; root.querySelector('.shell')!.append(notice); }
   if (!match) return;
   const current = match, size = current.rules.boardSize, state = current.state, fleet = current.rules.fleet;
   const next = ships.length, own = state.fleet.length ? state.fleet : ships;
