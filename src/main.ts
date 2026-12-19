@@ -1,5 +1,10 @@
 import { isGameManifest, readBridgeMessage, sendBridgeMessage } from '@play-hub/game-sdk';
 import { canPlace, shipCells, type Ship, type Cell } from './placement';
+import carrier from './assets/ships/03-porta-avioes.svg';
+import frigate from './assets/ships/01-fragata.svg';
+import submarine from './assets/ships/05-submarino.svg';
+import destroyer from './assets/ships/02-destroyer.svg';
+import hovercraft from './assets/ships/04-hovercraft.svg';
 import './style.css';
 
 type Shot = { cell: Cell; result: 'MISS' | 'HIT' | 'SUNK' };
@@ -73,7 +78,7 @@ async function command(type: 'PLACE_FLEET' | 'FIRE', value: Ship[] | Cell): Prom
   } catch (e) { message = e instanceof Error ? e.message : 'Erro ao enviar jogada.'; }
   finally { busy = false; render(); void refresh(); }
 }
-function board(size: number, occupied: Set<string>, incoming: Shot[], outgoing: Shot[], clickable: boolean, click: (row: number, column: number) => void): HTMLElement {
+function board(size: number, ships: Ship[], occupied: Set<string>, incoming: Shot[], outgoing: Shot[], clickable: boolean, click: (row: number, column: number) => void): HTMLElement {
   const wrapper = document.createElement('section'); wrapper.className = 'panel';
   const title = document.createElement('h2'); title.textContent = 'Oceano compartilhado'; wrapper.append(title);
   const grid = document.createElement('div'); grid.className = 'board'; grid.style.gridTemplateColumns = `1.5rem repeat(${size},1fr)`; grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', 'Oceano compartilhado');
@@ -87,15 +92,23 @@ function board(size: number, occupied: Set<string>, incoming: Shot[], outgoing: 
     button.className = `cell${selected ? ' occupied' : ''}${exploding?.key === key ? ' explosion' : ''}`;
     const descriptions = [selected ? 'seu navio' : '', ownShot ? `seu disparo: ${resultName(ownShot)}` : '', enemyShot ? `disparo adversário: ${resultName(enemyShot)}` : ''].filter(Boolean);
     button.setAttribute('aria-label', `${String.fromCharCode(65 + column)}${row + 1}, ${descriptions.join(', ') || 'não atingida'}`);
-    if (selected) { const ship = document.createElement('span'); ship.className = 'ship-mark'; ship.textContent = '■'; button.append(ship); }
     for (const [shot, owner] of [[ownShot, 'own'], [enemyShot, 'enemy']] as const) if (shot) {
       const mark = document.createElement('span'); mark.className = `shot-mark ${owner} ${shot.result === 'MISS' ? 'miss' : 'hit'}`; mark.textContent = '✕'; mark.setAttribute('aria-hidden', 'true'); button.append(mark);
     }
     button.disabled = !clickable || !!ownShot || busy;
     button.addEventListener('click', () => click(row, column)); grid.append(button);
   }
+  const models = [carrier, frigate, submarine, destroyer, hovercraft];
+  ships.forEach((ship, index) => {
+    const overlay = document.createElement('span'); overlay.className = 'ship-overlay';
+    overlay.style.gridColumn = `${ship.start.column + 2} / span ${ship.horizontal ? ship.length : 1}`;
+    overlay.style.gridRow = `${ship.start.row + 2} / span ${ship.horizontal ? 1 : ship.length}`;
+    const image = document.createElement('img'); image.src = models[index % models.length]; image.alt = ''; image.draggable = false;
+    if (!ship.horizontal) { image.className = 'vertical'; image.style.setProperty('--ship-length', String(ship.length)); }
+    overlay.setAttribute('aria-hidden', 'true'); overlay.append(image); grid.append(overlay);
+  });
   wrapper.append(grid);
-  const legend = document.createElement('p'); legend.className = 'hint'; legend.textContent = '■ Seu navio · X vermelho: acerto · X cinza: água · canto superior: seu disparo · canto inferior: disparo adversário'; wrapper.append(legend);
+  const legend = document.createElement('p'); legend.className = 'hint'; legend.textContent = 'Seu navio aparece na grade · X vermelho: acerto · X cinza: água · canto superior: seu disparo · canto inferior: disparo adversário'; wrapper.append(legend);
   return wrapper;
 }
 function render(): void {
@@ -108,7 +121,7 @@ function render(): void {
   const occupied = new Set(own.flatMap(shipCells).map(c => `${c.row},${c.column}`));
   root.querySelector<HTMLElement>('.status')!.textContent = state.phase === 'FINISHED' ? state.winner ? '🏆 Você venceu!' : 'Fim de jogo. Seu adversário venceu.' : state.phase === 'SETUP' ? state.fleet.length ? 'Aguardando a frota adversária.' : 'Posicione sua frota em segredo.' : state.yourTurn ? 'Seu turno: escolha onde disparar.' : 'Aguarde o turno do adversário.';
   const layout = root.querySelector<HTMLElement>('.layout')!;
-  layout.append(board(size, occupied, state.incoming, state.outgoing, state.phase === 'SETUP' ? !state.fleet.length && next < fleet.length : state.phase === 'IN_PROGRESS' && state.yourTurn, (row, column) => {
+  layout.append(board(size, own, occupied, state.incoming, state.outgoing, state.phase === 'SETUP' ? !state.fleet.length && next < fleet.length : state.phase === 'IN_PROGRESS' && state.yourTurn, (row, column) => {
     if (state.phase !== 'SETUP') { void command('FIRE', { row, column }); return; }
     const ship: Ship = { start: { row, column }, horizontal, length: fleet[ships.length] };
     if (!canPlace(ship, ships, size)) message = 'O navio precisa caber sem sobrepor outro.';
