@@ -15,6 +15,12 @@ let ships: Ship[] = [];
 let horizontal = true, busy = false;
 let message = 'Aguardando o portal iniciar a partida...';
 let initialized = false;
+let exploding: { key: string; timer: number } | null = null;
+function animateShot(cell: Cell): void {
+  if (exploding) window.clearTimeout(exploding.timer);
+  const key = `${cell.row},${cell.column}`;
+  exploding = { key, timer: window.setTimeout(() => { exploding = null; render(); }, 900) };
+}
 
 async function request(path: string, body?: unknown): Promise<Match> {
   const headers: Record<string, string> = { 'X-Game-Ticket': ticket };
@@ -33,7 +39,15 @@ async function request(path: string, body?: unknown): Promise<Match> {
 }
 async function refresh(): Promise<void> {
   if (!ticket || busy) return;
-  try { match = await request(''); render(); } catch (e) { message = e instanceof Error ? e.message : 'Erro de conexão.'; render(); }
+  try {
+    const previous = match;
+    const updated = await request('');
+    if (previous && updated.id === previous.id && updated.state.incoming.length > previous.state.incoming.length) {
+      const latest = updated.state.incoming[updated.state.incoming.length - 1];
+      if (latest) animateShot(latest.cell);
+    }
+    match = updated; render();
+  } catch (e) { message = e instanceof Error ? e.message : 'Erro de conexão.'; render(); }
 }
 async function command(type: 'PLACE_FLEET' | 'FIRE', value: Ship[] | Cell): Promise<void> {
   if (!match || busy) return;
@@ -53,28 +67,36 @@ async function command(type: 'PLACE_FLEET' | 'FIRE', value: Ship[] | Cell): Prom
     else {
       const cell = value as Cell;
       const outcome = match.state.outgoing.find(s => s.cell.row === cell.row && s.cell.column === cell.column)?.result;
+      animateShot(cell);
       message = outcome === 'SUNK' ? '💥 Navio afundado!' : outcome === 'HIT' ? '🎯 Acertou um navio!' : '🌊 Água!';
     }
   } catch (e) { message = e instanceof Error ? e.message : 'Erro ao enviar jogada.'; }
   finally { busy = false; render(); void refresh(); }
 }
-function board(label: string, size: number, occupied: Set<string>, shots: Shot[], clickable: boolean, click: (row: number, column: number) => void): HTMLElement {
+function board(size: number, occupied: Set<string>, incoming: Shot[], outgoing: Shot[], clickable: boolean, click: (row: number, column: number) => void): HTMLElement {
   const wrapper = document.createElement('section'); wrapper.className = 'panel';
-  const title = document.createElement('h2'); title.textContent = label; wrapper.append(title);
-  const grid = document.createElement('div'); grid.className = 'board'; grid.style.gridTemplateColumns = `1.5rem repeat(${size},1fr)`; grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', label);
+  const title = document.createElement('h2'); title.textContent = 'Oceano compartilhado'; wrapper.append(title);
+  const grid = document.createElement('div'); grid.className = 'board'; grid.style.gridTemplateColumns = `1.5rem repeat(${size},1fr)`; grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', 'Oceano compartilhado');
   const corner = document.createElement('span'); grid.append(corner);
   for (let column = 0; column < size; column++) { const label = document.createElement('span'); label.className = 'axis'; label.textContent = String.fromCharCode(65 + column); grid.append(label); }
+  const resultName = (shot: Shot) => shot.result === 'MISS' ? 'água' : shot.result === 'SUNK' ? 'navio afundado' : 'acerto';
   for (let row = 0; row < size; row++) for (let column = 0; column < size; column++) {
     if (column === 0) { const label = document.createElement('span'); label.className = 'axis'; label.textContent = String(row + 1); grid.append(label); }
-    const key = `${row},${column}`, shot = shots.find(s => s.cell.row === row && s.cell.column === column), selected = occupied.has(key);
+    const key = `${row},${column}`, ownShot = outgoing.find(s => s.cell.row === row && s.cell.column === column), enemyShot = incoming.find(s => s.cell.row === row && s.cell.column === column), selected = occupied.has(key);
     const button = document.createElement('button'); button.type = 'button';
-    button.className = `cell${selected ? ' occupied' : ''}${shot ? ' shot' : ''}`;
-    button.setAttribute('aria-label', `${String.fromCharCode(65 + column)}${row + 1}, ${shot ? shot.result === 'MISS' ? 'água' : shot.result === 'SUNK' ? 'navio afundado' : 'acerto' : selected ? 'navio' : 'não atingida'}`);
-    button.textContent = shot ? shot.result === 'MISS' ? '○' : '✕' : selected ? '■' : '';
-    button.disabled = !clickable || !!shot || busy;
+    button.className = `cell${selected ? ' occupied' : ''}${exploding?.key === key ? ' explosion' : ''}`;
+    const descriptions = [selected ? 'seu navio' : '', ownShot ? `seu disparo: ${resultName(ownShot)}` : '', enemyShot ? `disparo adversário: ${resultName(enemyShot)}` : ''].filter(Boolean);
+    button.setAttribute('aria-label', `${String.fromCharCode(65 + column)}${row + 1}, ${descriptions.join(', ') || 'não atingida'}`);
+    if (selected) { const ship = document.createElement('span'); ship.className = 'ship-mark'; ship.textContent = '■'; button.append(ship); }
+    for (const [shot, owner] of [[ownShot, 'own'], [enemyShot, 'enemy']] as const) if (shot) {
+      const mark = document.createElement('span'); mark.className = `shot-mark ${owner} ${shot.result === 'MISS' ? 'miss' : 'hit'}`; mark.textContent = '✕'; mark.setAttribute('aria-hidden', 'true'); button.append(mark);
+    }
+    button.disabled = !clickable || !!ownShot || busy;
     button.addEventListener('click', () => click(row, column)); grid.append(button);
   }
-  wrapper.append(grid); return wrapper;
+  wrapper.append(grid);
+  const legend = document.createElement('p'); legend.className = 'hint'; legend.textContent = '■ Seu navio · X vermelho: acerto · X cinza: água · canto superior: seu disparo · canto inferior: disparo adversário'; wrapper.append(legend);
+  return wrapper;
 }
 function render(): void {
   root.innerHTML = '<section class="shell"><header><p class="eyebrow">PLAY HUB · BATALHA NAVAL</p><h1>⚓ Batalha Naval</h1><p class="status" role="status"></p></header><div class="layout"></div><p class="feedback" role="status"></p><button type="button" class="secondary exit">← Voltar à sala</button></section>';
@@ -86,7 +108,8 @@ function render(): void {
   const occupied = new Set(own.flatMap(shipCells).map(c => `${c.row},${c.column}`));
   root.querySelector<HTMLElement>('.status')!.textContent = state.phase === 'FINISHED' ? state.winner ? '🏆 Você venceu!' : 'Fim de jogo. Seu adversário venceu.' : state.phase === 'SETUP' ? state.fleet.length ? 'Aguardando a frota adversária.' : 'Posicione sua frota em segredo.' : state.yourTurn ? 'Seu turno: escolha onde disparar.' : 'Aguarde o turno do adversário.';
   const layout = root.querySelector<HTMLElement>('.layout')!;
-  layout.append(board('Seu oceano', size, occupied, state.incoming, state.phase === 'SETUP' && !state.fleet.length && next < fleet.length, (row, column) => {
+  layout.append(board(size, occupied, state.incoming, state.outgoing, state.phase === 'SETUP' ? !state.fleet.length && next < fleet.length : state.phase === 'IN_PROGRESS' && state.yourTurn, (row, column) => {
+    if (state.phase !== 'SETUP') { void command('FIRE', { row, column }); return; }
     const ship: Ship = { start: { row, column }, horizontal, length: fleet[ships.length] };
     if (!canPlace(ship, ships, size)) message = 'O navio precisa caber sem sobrepor outro.';
     else { ships = [...ships, ship]; message = ships.length === fleet.length ? 'Frota posicionada. Confirme para começar.' : 'Posicione o próximo navio.'; }
@@ -101,8 +124,6 @@ function render(): void {
     add(`↻ Girar: ${horizontal ? 'horizontal' : 'vertical'}`, false, () => { horizontal = !horizontal; render(); });
     add('↶ Desfazer último', !ships.length, () => { ships = ships.slice(0, -1); render(); });
     add('Confirmar frota', ships.length !== fleet.length, () => { void command('PLACE_FLEET', ships); }, true); layout.append(side);
-  } else if (state.phase !== 'SETUP') {
-    layout.append(board('Oceano adversário', size, new Set(), state.outgoing, state.phase === 'IN_PROGRESS' && state.yourTurn, (row, column) => { void command('FIRE', { row, column }); }));
   }
 }
 render();
