@@ -6,6 +6,7 @@ import submarine from './assets/ships/05-submarino.svg';
 import destroyer from './assets/ships/02-destroyer.svg';
 import hovercraft from './assets/ships/04-hovercraft.svg';
 import './style.css';
+import { deck } from './deck';
 import { enableDrag } from './drag';
 import { followMatch, type SocketGrant } from './live';
 import { createSea } from './sea';
@@ -356,7 +357,18 @@ function board(
       }
     }
     motionPhase(vessel, 3450 + modelIndex * 320, modelIndex * 1190);
-    vessel.append(image);
+    image.className = 'profile';
+    const model = modelIndex % models.length;
+    const picture = document.createElement('picture');
+    const compact = document.createElement('source');
+    compact.media = '(max-width: 600px)';
+    compact.srcset = deck(model, ship.length, ship.horizontal, true);
+    const perspective = new Image();
+    perspective.alt = '';
+    perspective.draggable = false;
+    perspective.src = deck(model, ship.length, ship.horizontal, false);
+    picture.append(compact, perspective);
+    vessel.append(image, picture);
     overlay.setAttribute('aria-hidden', 'true');
     overlay.append(vessel);
     grid.append(overlay);

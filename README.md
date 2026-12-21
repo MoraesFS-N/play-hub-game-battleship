@@ -33,3 +33,5 @@ Dia, noite, tempestade e neblina são preferências visuais locais. Só o dono v
 ## Vista do tabuleiro
 
 Use **Inclinada** ou **De cima** durante a preparação ou o combate. A escolha fica salva neste navegador. A projeção visual aplica a mesma transformação à água, às casas, às frotas e aos efeitos. As coordenadas e os comandos enviados à API são os mesmos nas duas vistas. Em telas pequenas a inclinação diminui para facilitar o toque.
+
+Na vista inclinada, os cinco modelos vetoriais de `src/deck.ts` projetam casco, convés e estruturas sobre a grade. A altura compensa a transformação do tabuleiro em cada orientação e tamanho de tela. A vista de cima e o painel de frota mantêm as ilustrações originais.

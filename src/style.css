@@ -930,8 +930,38 @@ body[data-scene='storm'] .board:after {
 .angled .axis b {
   transform: matrix(1.08, 0.54, -0.76, 1.49, 0, 0);
 }
-.angled .ship-overlay img {
-  filter: brightness(1.75) drop-shadow(0 3px 2px #001523);
+.vessel picture,
+.angled .vessel .profile {
+  display: none;
+}
+.angled .vessel picture {
+  display: contents;
+}
+.angled .vessel:not(.wreck) picture img {
+  filter: drop-shadow(0 3px 2px #001523aa);
+}
+.angled .submarine picture img {
+  mask-image: none;
+}
+.angled .vessel:after {
+  inset: 8% 0 0;
+  height: auto;
+  background:
+    url('./assets/foam.svg') repeat-x left 10%/52% 8%,
+    url('./assets/foam.svg') repeat-x left 90%/52% 8%;
+  animation-name: deck-wake;
+  mask-image: radial-gradient(ellipse 50% 49%, transparent 63%, black 85%, transparent 100%);
+  opacity: 0.55;
+}
+@keyframes deck-wake {
+  to {
+    background-position:
+      108.3333% 10%,
+      108.3333% 90%;
+  }
+}
+.angled .vessel.wreck:after {
+  opacity: 0;
 }
 @media (max-width: 600px) {
   .angled .map {
