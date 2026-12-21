@@ -25,9 +25,9 @@ body {
   overflow-x: clip;
 }
 .shell {
-  max-width: 1180px;
+  max-width: 1260px;
   margin: auto;
-  padding: clamp(8px, 2vw, 24px);
+  padding: clamp(6px, 1.2vw, 16px);
 }
 header,
 h1,
@@ -642,7 +642,7 @@ small {
   .layout {
     grid-template-columns: 100%;
     gap: 10px;
-    max-width: 590px;
+    max-width: 650px;
     margin: auto;
   }
   .status,

@@ -21,8 +21,12 @@ export function deck(model: number, length: number, horizontal: boolean, compact
     sub = model === 2;
   const beam = [33, 27, 19, 23, 21][model];
   const level = sub ? 2 : 9;
-  const center = horizontal ? 57 : 55;
-  const project = ([x, y]: Point, z: number) => [x + dx * z, center + y + dy * z].map(Math.round).join(',');
+  // Widen the deck across the occupied lane without stretching the ship into adjacent cells.
+  const widthScale = carrier ? 1.1 : 1.18;
+  const center = horizontal ? 57 : 54;
+  const offset = sub ? 0 : horizontal ? -4 : 4;
+  const project = ([x, y]: Point, z: number) =>
+    [x + offset + dx * z, center + y * widthScale + dy * z].map(Math.round).join(',');
   const polygon = (points: Point[], z: number, fill: string, stroke = 'none') =>
     `<polygon points="${points.map((p) => project(p, z)).join(' ')}" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>`;
   const line = (p: Point, q: Point, z: number, color: string, width = 2) =>
@@ -73,9 +77,9 @@ export function deck(model: number, length: number, horizontal: boolean, compact
       ];
   art += polygon(hull, -3, '#001a32aa', '#a1fcff');
   if (sub) {
-    art += `<ellipse cx="${L / 2}" cy="${center}" rx="${L / 2 - 10}" ry="19" fill="#113447" stroke="#49c5ce" stroke-width="3"/>`;
+    art += `<ellipse cx="${L / 2}" cy="${center}" rx="${L / 2 - 10}" ry="${beam * widthScale}" fill="#113447" stroke="#49c5ce" stroke-width="3"/>`;
     art += polygon(rect(42, 0, 14, 56), 0, '#224e61');
-    art += `<ellipse cx="${L * 0.52}" cy="${center - 4}" rx="${L * 0.41}" ry="11" fill="#567d91"/>`;
+    art += `<ellipse cx="${L * 0.52}" cy="${center - 4}" rx="${L * 0.41}" ry="${11 * widthScale}" fill="#567d91"/>`;
     art += line([L * 0.25, -7], [L * 0.78, -7], 1, '#bce3e5', 3);
     art += polygon(hull, 0, '#00799466');
   } else {
@@ -106,7 +110,7 @@ export function deck(model: number, length: number, horizontal: boolean, compact
     }
   } else if (!sub) {
     const turret = (x: number, dir: number) => {
-      solid(rect(x, 0, 22, 24), level, level + 5, '#aec7ce', '#27465b');
+      solid(rect(x, 0, 25, 24), level, level + 5, '#aec7ce', '#27465b');
       for (const y of [-5, 5]) art += line([x, y], [x + dir * L * 0.1, y], level + 5, '#172a3a', 4);
     };
     turret(L * 0.23, -1);
@@ -115,8 +119,8 @@ export function deck(model: number, length: number, horizontal: boolean, compact
     art += line([L * 0.32, beam * 0.72], [L * 0.6, beam * 0.72], level, '#ffd28c', 3);
   }
   const x = L * (carrier ? 0.68 : 0.48),
-    y = carrier ? -9 : 0;
-  const w = Math.min(L * 0.2, 56);
+    y = carrier ? -7 : 0;
+  const w = Math.min(L * 0.22, 62);
   solid(rect(x, y, w, sub ? 14 : 26), level, level + 7, '#b4ced5', '#365366');
   solid(rect(x + 3, y, w * 0.7, sub ? 11 : 19), level + 7, level + 12, sub ? '#648598' : '#e0ecec', '#132c45');
   const height = level + (carrier ? 17 : 22);
