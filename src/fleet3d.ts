@@ -231,7 +231,7 @@ export function renderer() {
       storm = weather === 'storm',
       night = weather === 'night';
     const flash = storm && !reduced.matches ? Math.max(0, 1 - (t % 13) / 0.36) ** 3 : 0;
-    canvas.parentElement!.style.setProperty('--flash', String(flash * 0.46));
+    canvas.closest<HTMLElement>('.map')!.style.setProperty('--flash', String(flash * 0.46));
     sky.intensity = night ? 0.75 : storm ? 1.1 + flash * 4 : 1.8;
     light.intensity = night ? 1 : storm ? 1.4 + flash * 6 : weather === 'fog' ? 0.9 : 2.25;
     light.color.set(night ? 0x97baff : storm ? 0xbfdcff : 0xffefd6);

@@ -2,6 +2,8 @@
 precision highp float;
 uniform sampler2D ocean;
 uniform float time;
+uniform mat2 oceanAxes;
+uniform vec2 oceanCenter;
 in vec2 uv;
 out vec4 color;
 
@@ -14,7 +16,8 @@ void swell(vec2 p, vec2 direction, float k, float steepness, float phase, inout 
 }
 
 void main() {
-  vec2 p = uv;
+  vec2 waterUV = oceanAxes * (uv - oceanCenter) + .5;
+  vec2 p = waterUV;
   vec2 slope = vec2(0.);
   vec2 offset = vec2(0.);
   swell(p, vec2(1., .36), 15., .115, .6, slope, offset);
@@ -30,7 +33,7 @@ void main() {
 
   swell(p, vec2(.3, .95), 556., .026, 2.8, slope, offset);
   swell(p, vec2(-.7, .5), 720., .021, .7, slope, offset);
-  vec2 flow = uv * .92 + .04 + offset * 1.5 + slope * .013;
+  vec2 flow = waterUV * .92 + .04 + offset * 1.5 + slope * .013;
   vec3 water = texture(ocean, flow).rgb;
   vec2 detail = texture(ocean, flow.yx * 1.83 + vec2(.009, -.014) * time).gb;
   vec2 ripples = (detail - vec2(.32, .38)) * .29;

@@ -315,13 +315,14 @@ small {
   gap: 2px;
   aspect-ratio: 1;
   overflow: hidden;
-  background:
-    radial-gradient(ellipse at 14% 20%, #18c8bd66, transparent 67%),
-    linear-gradient(145deg, #03729566, #041b49bb),
-    url('./assets/ocean-water.png') center/cover;
+  background: linear-gradient(145deg, #1acfc31c, #041b4940);
+  box-shadow:
+    0 0 0 2px #81e1ff,
+    0 0 20px #37bada66;
   border-radius: 8px;
 }
 .sea {
+  background: url('./assets/ocean-water.png') center/cover;
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -334,7 +335,10 @@ small {
   height: 100%;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .sea:empty {
+  .sea:empty:before {
+    content: '';
+    position: absolute;
+    inset: 0;
     background: url('./assets/ocean-water.png') center/cover;
     opacity: 0.45;
     animation: current 15s ease-in-out infinite alternate;
@@ -824,14 +828,14 @@ body[data-scene='storm'] .sea {
 body[data-scene='fog'] {
   background: linear-gradient(165deg, #43606f, #0c2438 64%);
 }
-body:is([data-scene='fog'], [data-scene='storm']) .board:after {
+body:is([data-scene='fog'], [data-scene='storm']) .map:after {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: 0;
+  z-index: -1;
 }
-body[data-scene='fog'] .board:after {
+body[data-scene='fog'] .map:after {
   background:
     radial-gradient(ellipse at 25% 32%, #d3e7ed7a, transparent 42%),
     radial-gradient(ellipse at 65% 75%, #d1e4e96b, transparent 53%);
@@ -843,7 +847,7 @@ body[data-scene='fog'] .board:after {
     background-position: 100% 0;
   }
 }
-body[data-scene='storm'] .board:after {
+body[data-scene='storm'] .map:after {
   background-image: url('./assets/rain.svg');
   opacity: 0.55;
   animation: rain 0.86s linear infinite;
@@ -899,7 +903,6 @@ body[data-scene='storm'] .board:after {
   }
 }
 .angled .map {
-  background: radial-gradient(ellipse at 50% 57%, #0f5877, #081f33 65%, #061726);
   padding: 14px;
 }
 .angled .ocean-view {
@@ -994,14 +997,14 @@ body:not(.angled) .fleet-layer,
 body:not(.angled) .camera {
   display: none;
 }
-body[data-scene='storm'] .board:before {
+body[data-scene='storm'] .map:before {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
   background: #d7ebff;
   opacity: var(--flash, 0);
-  z-index: 2;
+  z-index: 1;
 }
 .bubbles {
   position: relative;
@@ -1143,6 +1146,30 @@ body[data-scene='storm'] .board:before {
 }
 .map {
   position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #072739;
+}
+.sea:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(#011522b8, transparent 24%, transparent 74%, #011420d9),
+    radial-gradient(ellipse at center, transparent 45%, #00162887 100%);
+}
+.map .legend {
+  position: relative;
+  z-index: 1;
+  color: #e1f7ff;
+  text-shadow: 0 1px 4px #001423;
+}
+.map .views,
+.map .camera summary {
+  box-shadow: 0 3px 14px #00162759;
+}
+.map .cell:not(.occupied):not(.valid):not(.invalid):not(:hover):not(:focus-visible) {
+  background: #072e4f40;
 }
 .trajectory {
   position: absolute;

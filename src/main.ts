@@ -243,7 +243,7 @@ function board(
   wrapper.className = 'panel';
   const grid = document.createElement('div');
   grid.className = 'board';
-  grid.append(sea);
+  wrapper.append(sea);
   grid.style.gridTemplateColumns = `var(--axis) repeat(${size},minmax(0,1fr))`;
   grid.setAttribute('role', 'group');
   grid.setAttribute('aria-label', 'Oceano compartilhado');

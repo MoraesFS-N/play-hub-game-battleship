@@ -45,3 +45,5 @@ Na vista inclinada, abra **Câmera** para girar o mapa, alterar a inclinação o
 O jogo carrega o módulo Three.js separadamente. A frota procedural usa a mesma projeção das casas e reage às ondas do mar. Reflexos, espuma, sombras, luzes e destroços são locais. Sem WebGL 2 a vista inclinada mantém os modelos vetoriais. A licença MIT do Three.js acompanha o build. A preferência de movimento reduzido desativa trajetórias animadas, oscilação, relâmpagos e partículas.
 
 O botão de som ativa o áudio sintetizado no navegador. O som começa desligado e pausa quando a aba fica oculta. O cliente mostra apenas navios próprios e destroços que o servidor já revelou. A origem de um disparo recebido é ilustrativa. A câmera e os efeitos não enviam comandos nem mudam a vez.
+
+O oceano, a chuva, a névoa e a iluminação ocupam todo o painel central. A projeção da água acompanha o giro e o zoom. Somente as casas delimitadas pela grade aceitam jogadas.

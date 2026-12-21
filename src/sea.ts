@@ -41,6 +41,8 @@ export function createSea(): HTMLElement {
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return layer;
   gl.useProgram(program);
   const clock = gl.getUniformLocation(program, 'time');
+  const axes = gl.getUniformLocation(program, 'oceanAxes');
+  const center = gl.getUniformLocation(program, 'oceanCenter');
   const image = new Image();
   image.onload = () => {
     const texture = gl.createTexture();
@@ -56,11 +58,35 @@ export function createSea(): HTMLElement {
     let visible = false;
     const draw = (now: number) => {
       if (!previous || now - previous >= 1000 / 30 - 1) {
-        const size = Math.min(800, Math.ceil(layer.clientWidth * devicePixelRatio));
-        if (size > 0 && (size !== canvas.width || size !== canvas.height)) {
-          canvas.width = canvas.height = size;
-          gl.viewport(0, 0, size, size);
+        // Continue the water past the grid in the same coordinate system, even while panning.
+        const bounds = layer.getBoundingClientRect();
+        const grid = layer.parentElement?.querySelector<HTMLElement>('.board');
+        const origin = grid?.querySelector<HTMLElement>('.cell');
+        const first = origin?.getBoundingClientRect();
+        const last = grid?.querySelector('.cell:last-of-type')?.getBoundingClientRect();
+        if (!grid || !origin || !first || !last || !bounds.width || !bounds.height) {
+          frame = requestAnimationFrame(draw);
+          return;
         }
+        const middleX = (first.left + last.right) / 2;
+        const middleY = (first.top + last.bottom) / 2;
+        const side = grid.clientWidth - origin.offsetLeft;
+        const ratio = Math.min(devicePixelRatio, 900 / Math.max(bounds.width, bounds.height));
+        const w = Math.round(bounds.width * ratio),
+          h = Math.round(bounds.height * ratio);
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+          gl.viewport(0, 0, w, h);
+        }
+        const inverse = new DOMMatrixReadOnly(getComputedStyle(grid).transform).inverse();
+        gl.uniform2f(center, (middleX - bounds.x) / bounds.width, (middleY - bounds.y) / bounds.height);
+        gl.uniformMatrix2fv(axes, false, [
+          (inverse.a * bounds.width) / side,
+          (inverse.b * bounds.width) / side,
+          (inverse.c * bounds.height) / side,
+          (inverse.d * bounds.height) / side,
+        ]);
         previous = now;
         gl.uniform1f(clock, now / 1000);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
