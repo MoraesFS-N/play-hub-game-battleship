@@ -36,18 +36,6 @@ function projectile(mark: HTMLElement, source: Ship | undefined, size: number) {
     b = sy + (ey - sy) * 0.84;
   }
   const height = Math.min(y - 8, b - 8, 40 + Math.hypot(x - a, y - b) * 0.23);
-  const lens = map.querySelector<HTMLElement>('.lens');
-  if (lens && !lens.classList.contains('magnified')) {
-    const follow = (px: number, py: number) =>
-      `translate(${(box.width / 2 - px) * 0.045}px,${(box.height / 2 - py) * 0.045}px) scale(1.045)`;
-    const frames = [
-      { transform: 'none' },
-      { transform: follow(a, b), offset: 0.24 },
-      { transform: follow(x, y), offset: 0.67 },
-      { transform: 'none' },
-    ];
-    for (const layer of [lens, canvas]) layer.animate(frames, { duration: travel + 195, easing: 'ease-in-out' });
-  }
   const start = performance.now();
   function draw(now: number) {
     const t = Math.min(1, (now - start) / travel);
