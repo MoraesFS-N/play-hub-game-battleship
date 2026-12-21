@@ -16,12 +16,37 @@ body {
   margin: 0;
   min-height: 100vh;
   background:
-    radial-gradient(ellipse at 50% 30%, #093449, transparent 70%), linear-gradient(#497e9210 1px, transparent 1px),
-    linear-gradient(90deg, #497e9210 1px, transparent 1px);
-  background-size:
-    auto,
-    44px 44px,
-    44px 44px;
+    radial-gradient(ellipse at 12% -10%, #17999d66, transparent 54%),
+    radial-gradient(ellipse at 90% 55%, #09547455, transparent 55%),
+    linear-gradient(#041a2ad9, #031125ed 70%, #030c18f5),
+    url('./assets/ocean-water.png') center/cover;
+  position: relative;
+  isolation: isolate;
+  overflow-x: clip;
+}
+body:before,
+body:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: url('./assets/swell.svg') repeat center top/780px 390px;
+  opacity: 0.13;
+  mask-image: linear-gradient(transparent, #000 30%, #000 90%, transparent);
+  animation: tide 42s linear infinite;
+}
+body:after {
+  transform: scaleX(-1);
+  opacity: 0.07;
+  background-size: 540px 270px;
+  animation-duration: 30s;
+  --travel: 540px;
+}
+@keyframes tide {
+  to {
+    background-position: calc(50% + var(--travel, 780px)) top;
+  }
 }
 .shell {
   max-width: 1180px;
@@ -315,7 +340,8 @@ small {
   aspect-ratio: 1;
   overflow: hidden;
   background:
-    linear-gradient(145deg, #08779866, #062642aa),
+    radial-gradient(ellipse at 14% 20%, #18c8bd66, transparent 67%),
+    linear-gradient(145deg, #03729566, #041b49bb),
     url('./assets/ocean-water.png') center/cover;
   border-radius: 8px;
 }
@@ -328,13 +354,16 @@ small {
   pointer-events: none;
   background: url('./assets/ocean-wave.svg') repeat;
   background-size: 70% auto;
-  opacity: 0.32;
+  opacity: 0.15;
   animation: drift 16s ease-in-out infinite alternate;
   animation-delay: var(--ocean-delay);
 }
 .board:after {
-  opacity: 0.18;
-  transform: scaleX(-1) translateY(24px);
+  opacity: 0.44;
+  background-image: url('./assets/swell.svg');
+  background-size: 84% auto;
+  transform: scaleX(-1);
+  animation-duration: 8s;
 }
 @keyframes drift {
   to {
@@ -359,12 +388,12 @@ small {
   min-width: 0;
   min-height: 0;
   padding: 0;
-  background: #00567b80;
+  background: #00567b52;
   border: 1px solid #83dcf65c;
   border-radius: 4px;
 }
 .cell.occupied {
-  background: #40b3ad99;
+  background: #40b3ad66;
   border-color: #69e8d4aa;
 }
 .cell:enabled:is(:hover, :focus-visible),
@@ -400,12 +429,97 @@ small {
   height: 100%;
   filter: brightness(1.45) drop-shadow(0 2px 2px #001a25);
 }
-.ship-overlay img.vertical {
+.ship-overlay {
+  container-type: size;
+  overflow: hidden;
+}
+.vessel {
+  position: absolute;
+  inset: 0;
+}
+.vessel.vertical {
+  inset: auto;
   left: 50%;
   top: 50%;
-  width: calc(100% * var(--ship-length));
-  height: calc(100% / var(--ship-length));
+  width: 100cqh;
+  height: 100cqw;
   transform: translate(-50%, -50%) rotate(90deg);
+}
+.vessel img {
+  animation: float var(--period) ease-in-out var(--phase) infinite;
+  transform-origin: 50% 75%;
+}
+@keyframes float {
+  0%,
+  100% {
+    transform: translate(-0.35%, 1.8%) rotate(-0.9deg);
+  }
+  27% {
+    transform: translate(0.2%, -3%) rotate(0.3deg);
+  }
+  54% {
+    transform: translate(0.6%, 0.5%) rotate(0.9deg);
+  }
+  78% {
+    transform: translate(0.1%, 2.5%) rotate(0.05deg);
+  }
+}
+.vessel:after {
+  content: '';
+  position: absolute;
+  left: 1%;
+  right: 1%;
+  bottom: 0;
+  height: 13%;
+  background: url('./assets/foam.svg') repeat-x left top/52% 100%;
+  mask-image: radial-gradient(ellipse 55% 75% at center, #000 52%, transparent);
+  opacity: 0.72;
+  animation: wake var(--period) linear var(--phase) infinite;
+}
+@keyframes wake {
+  to {
+    background-position: 108.3333% 0;
+  }
+}
+.submarine img {
+  mask-image: linear-gradient(black 58%, #000b 63%, #0004 69%, transparent 85%);
+  filter: brightness(1.9) drop-shadow(0 1px 1px #002633);
+}
+.submarine:after {
+  height: 26%;
+  bottom: 14%;
+  opacity: 0.96;
+  background-image:
+    url('./assets/foam.svg'), linear-gradient(transparent 18%, #48ddea55 24%, #02659288 55%, transparent);
+}
+.wreck img {
+  animation: none;
+  filter: grayscale(0.8) brightness(0.88);
+  opacity: 0.72;
+}
+.wreck:after {
+  opacity: 0.2;
+}
+.sinking {
+  animation: sink 1s ease-out;
+}
+@keyframes sink {
+  25% {
+    filter: brightness(2.3);
+  }
+  55% {
+    opacity: 0.45;
+    transform: scale(0.93);
+  }
+}
+.launch {
+  animation: launch 0.52s cubic-bezier(0.18, 0.85, 0.3, 1.2) backwards;
+}
+@keyframes launch {
+  from {
+    opacity: 0;
+    transform: translateY(-10%) scale(0.78);
+  }
 }
 .revealed img {
   filter: grayscale(0.7) sepia(0.4) drop-shadow(0 0 5px #ff5b48);
@@ -438,27 +552,112 @@ small {
 .shot-mark:after {
   transform: translate(-50%, -50%) rotate(-45deg);
 }
-.explosion:after {
-  content: '💥';
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-size: clamp(16px, 3vw, 32px);
-  z-index: 4;
-  animation: blast 0.9s ease-out forwards;
+.impact {
+  position: relative;
+  pointer-events: none;
+  z-index: 5;
+  color: #ff8e3c;
 }
-@keyframes blast {
+.impact.miss {
+  color: #84edff;
+}
+.impact:before,
+.impact:after {
+  content: '';
+  position: absolute;
+  inset: 9%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffdd1 12%, #ffe477 35%, #ff6418 55%, #ff352200 71%);
+  animation: flash 0.55s ease-out forwards;
+}
+.impact.sunk:before {
+  inset: -18%;
+}
+.impact:after,
+.impact.miss:before {
+  background: none;
+  border: 2px solid currentColor;
+  box-shadow:
+    0 0 6px currentColor,
+    inset 0 0 6px currentColor;
+  animation: ripple 0.75s ease-out forwards;
+}
+.impact.miss:after {
+  animation-delay: 0.14s;
+  animation-fill-mode: both;
+}
+.impact.miss:before,
+.impact.miss:after {
+  scale: 1 0.68;
+}
+.impact i {
+  position: absolute;
+  top: 46%;
+  left: 46%;
+  width: 9%;
+  height: 12%;
+  border-radius: 70%;
+  background: currentColor;
+  box-shadow: 0 0 4px currentColor;
+}
+.impact i:nth-child(odd) {
+  background: #fff;
+}
+@keyframes flash {
   from {
-    transform: scale(0.1);
+    transform: scale(0.15);
   }
-  30% {
-    transform: scale(1.2);
+  38% {
+    transform: scale(1.4);
   }
   to {
     opacity: 0;
-    transform: scale(1.7);
+    transform: scale(1.85);
   }
+}
+@keyframes ripple {
+  from {
+    transform: scale(0.12);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.45);
+  }
+}
+.fresh {
+  animation: stamp 0.38s 0.13s ease-out backwards;
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+  70% {
+    transform: scale(0.91);
+  }
+}
+.thinking strong {
+  position: relative;
+  overflow: hidden;
+}
+.thinking strong:after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: #ffcc71;
+  transform-origin: left;
+  animation: prepare 2s linear;
+}
+@keyframes prepare {
+  from {
+    transform: scaleX(0);
+  }
+}
+.scope:before {
+  animation-delay: var(--phase);
 }
 .legend {
   justify-content: center;

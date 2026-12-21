@@ -6,6 +6,7 @@ import submarine from './assets/ships/05-submarino.svg';
 import destroyer from './assets/ships/02-destroyer.svg';
 import hovercraft from './assets/ships/04-hovercraft.svg';
 import './style.css';
+import { impact, motionPhase } from './effects';
 
 import { coordinate, damage, report, type Shot } from './tactical';
 type RevealedShip = { ship: Ship; modelIndex: number };
@@ -71,18 +72,8 @@ function showShotResult(shots: Shot[], game: Match, received: boolean): void {
     popupTimer = undefined;
   }, 2000);
 }
-let exploding: { key: string; timer: number } | null = null;
-function animateShot(cell: Cell): void {
-  if (exploding) window.clearTimeout(exploding.timer);
-  const key = `${cell.row},${cell.column}`;
-  exploding = {
-    key,
-    timer: window.setTimeout(() => {
-      exploding = null;
-      root.querySelector('.explosion')?.classList.remove('explosion');
-    }, 900),
-  };
-}
+let newShot: Shot | undefined;
+let launchFrom: number | undefined;
 
 async function request(path: string, body?: unknown): Promise<Match> {
   const headers: Record<string, string> = { 'X-Game-Ticket': ticket };
@@ -136,7 +127,7 @@ async function refresh(): Promise<void> {
         (shot) => !oldCells.has(`${shot.cell.row},${shot.cell.column}`),
       );
       if (latest.length) {
-        if (latest.length === 1) animateShot(latest[0].cell);
+        if (latest.length === 1) newShot = latest[0];
         showShotResult(latest, updated, true);
       }
     }
@@ -193,7 +184,7 @@ async function command(type: 'PLACE_FLEET' | 'FIRE', value: Ship[] | Cell): Prom
     if (type === 'FIRE') {
       const cell = value as Cell;
       const outcome = match.state.outgoing.find((s) => s.cell.row === cell.row && s.cell.column === cell.column);
-      animateShot(cell);
+      newShot = outcome;
       if (outcome) showShotResult([outcome], match, false);
     }
   } catch (e) {
@@ -287,7 +278,7 @@ function board(
         selected = occupied.has(key);
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = `cell${selected ? ' occupied' : ''}${exploding?.key === key ? ' explosion' : ''}`;
+      button.className = `cell${selected ? ' occupied' : ''}`;
       button.style.gridColumn = String(column + 2);
       button.style.gridRow = String(row + 2);
       const shots = [ownShot, enemyShot].filter((shot): shot is Shot => !!shot);
@@ -311,6 +302,7 @@ function board(
         mark.style.gridRow = String(row + 2);
         mark.setAttribute('aria-hidden', 'true');
         grid.append(mark);
+        if (newShot && newShot.cell.row === row && newShot.cell.column === column) impact(mark, newShot.result);
       }
     }
 
@@ -327,14 +319,28 @@ function board(
     image.src = models[modelIndex % models.length];
     image.alt = '';
     image.draggable = false;
-    if (!ship.horizontal) {
-      image.className = 'vertical';
-      image.style.setProperty('--ship-length', String(ship.length));
+    const vessel = document.createElement('span');
+    vessel.className = 'vessel';
+    if (!ship.horizontal) vessel.classList.add('vertical');
+    if (image.getAttribute('src') === submarine) vessel.classList.add('submarine');
+    if (launchFrom !== undefined && modelIndex >= launchFrom) {
+      overlay.classList.add('launch');
+      overlay.style.animationDelay = (modelIndex - launchFrom) * 75 + 'ms';
     }
+    if (revealed || (match?.state.fleet.length && damage(ship, incoming, outgoing, sharedShots).every(Boolean))) {
+      vessel.classList.add('wreck');
+      if (newShot?.result === 'SUNK' && shipCells(ship).some((c) => coordinate(c) === coordinate(newShot!.cell))) {
+        overlay.classList.add('sinking');
+      }
+    }
+    motionPhase(vessel, 3450 + modelIndex * 320, modelIndex * 1190);
+    vessel.append(image);
     overlay.setAttribute('aria-hidden', 'true');
-    overlay.append(image);
+    overlay.append(vessel);
     grid.append(overlay);
   });
+  newShot = undefined;
+  launchFrom = undefined;
   wrapper.append(grid);
   const legend = document.createElement('p');
   legend.className = 'hint legend';
@@ -413,6 +419,8 @@ function render(): void {
   else if (practice) setStatus('Vez do computador', 'Preparando o próximo disparo…', 'waiting');
   else setStatus('Vez do adversário', 'Aguarde para disparar.', 'waiting');
 
+  if (botTurn() && !connectionError) status.classList.add('thinking');
+  motionPhase(layout.querySelector<HTMLElement>('.scope')!, 5000, 0);
   const map = board(
     size,
     own,
@@ -430,6 +438,7 @@ function render(): void {
       const ship = { start: { row, column }, horizontal, length: fleet[next] };
       if (!canPlace(ship, ships, size)) message = 'Escolha um espaço livre dentro do mapa ou gire o navio.';
       else {
+        launchFrom = next;
         ships.push(ship);
         message = '';
       }
@@ -473,6 +482,7 @@ function render(): void {
     };
     if (practice)
       add('⚄ Sortear frota', false, () => {
+        launchFrom = 0;
         ships = randomFormation(size, fleet);
         render();
       });
