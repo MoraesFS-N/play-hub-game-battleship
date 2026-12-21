@@ -1,5 +1,5 @@
 import { isGameManifest, readBridgeMessage, sendBridgeMessage } from '@play-hub/game-sdk';
-import { canPlace, shipCells, type Ship, type Cell } from './placement';
+import { randomFormation, canPlace, shipCells, type Ship, type Cell } from './placement';
 import carrier from './assets/ships/03-porta-avioes.svg';
 import frigate from './assets/ships/01-fragata.svg';
 import submarine from './assets/ships/05-submarino.svg';
@@ -44,6 +44,17 @@ let initialized = false;
 let popupTimer: number | undefined;
 let popupElement: HTMLElement | null = null;
 let refreshing = false;
+let practice = false;
+let practiceTimer: number | undefined;
+const botTurn = () => practice && match?.state.phase === 'IN_PROGRESS' && !match.state.yourTurn;
+
+function schedulePractice(): void {
+  if (!practice || !ticket) return;
+  window.clearTimeout(practiceTimer);
+  if (connectionError || botTurn()) {
+    practiceTimer = window.setTimeout(() => void refresh(), connectionError ? 3000 : 2000);
+  }
+}
 function showShotResult(shots: Shot[], game: Match, received: boolean): void {
   const result = shots.some((s) => s.result !== 'MISS') ? 'hit' : 'miss';
   if (popupTimer !== undefined) window.clearTimeout(popupTimer);
@@ -82,14 +93,19 @@ async function request(path: string, body?: unknown): Promise<Match> {
     headers[token.headerName] = token.token;
     headers['Content-Type'] = 'application/json';
   }
-  const response = await fetch('/api/battleship/game/' + matchId + path, {
+  const response = await fetch('/api/battleship/' + (practice ? 'practice/' : 'game/') + matchId + path, {
     credentials: 'same-origin',
     headers,
     ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
   });
   if (response.status === 409) throw new RevisionConflict('A partida mudou. Atualizando o tabuleiro.');
-  if (response.status === 401 || response.status === 403)
+  if (response.status === 401 || response.status === 403) {
+    if (practice) {
+      ticket = '';
+      throw new Error('Treino expirado. Volte ao catálogo e inicie outro.');
+    }
     throw new Error('Sua sessão ou ingresso expirou. Volte à sala e entre novamente.');
+  }
   if (!response.ok) throw new Error('Não foi possível concluir a jogada. Tente novamente.');
   return (await response.json()) as Match;
 }
@@ -97,7 +113,14 @@ async function refresh(): Promise<void> {
   if (!ticket || busy || refreshing) return;
   refreshing = true;
   try {
-    const updated = await request('');
+    const updated =
+      botTurn() && !connectionError
+        ? await request('/commands', {
+            commandId: crypto.randomUUID(),
+            expectedRevision: match!.revision,
+            type: 'BOT_TURN',
+          })
+        : await request('');
     if (busy) return;
     const recovered = !!connectionError;
     connectionError = '';
@@ -132,10 +155,12 @@ async function refresh(): Promise<void> {
     }
   } finally {
     refreshing = false;
+    schedulePractice();
   }
 }
 async function command(type: 'PLACE_FLEET' | 'FIRE', value: Ship[] | Cell): Promise<void> {
   if (!match || busy) return;
+  let committed = false;
   busy = true;
   message = '';
   render();
@@ -164,6 +189,7 @@ async function command(type: 'PLACE_FLEET' | 'FIRE', value: Ship[] | Cell): Prom
       if (!valid) throw e;
       match = await request('/commands', payload());
     }
+    committed = true;
     if (type === 'FIRE') {
       const cell = value as Cell;
       const outcome = match.state.outgoing.find((s) => s.cell.row === cell.row && s.cell.column === cell.column);
@@ -171,6 +197,7 @@ async function command(type: 'PLACE_FLEET' | 'FIRE', value: Ship[] | Cell): Prom
       if (outcome) showShotResult([outcome], match, false);
     }
   } catch (e) {
+    if (practice && !ticket) connectionError = 'Treino expirado. Volte ao catálogo e inicie outro.';
     message =
       e instanceof TypeError
         ? 'Falha de conexão. Confira o mapa antes de tentar novamente.'
@@ -180,7 +207,8 @@ async function command(type: 'PLACE_FLEET' | 'FIRE', value: Ship[] | Cell): Prom
   } finally {
     busy = false;
     render();
-    void refresh();
+    if (practice && committed) schedulePractice();
+    else void refresh();
   }
 }
 function board(
@@ -318,7 +346,7 @@ function board(
 function render(): void {
   root.innerHTML = `<section class="shell">
     <header><h1>Batalha Naval</h1><span class="mode"></span>
-      <button type="button" class="exit">← Voltar à sala</button></header>
+      <button type="button" class="exit">← ${practice ? 'Sair do treino' : 'Voltar à sala'}</button></header>
     <p class="feedback" role="alert"></p>
     <div class="layout"></div></section>`;
   root.querySelector('.exit')!.addEventListener('click', () => {
@@ -345,7 +373,7 @@ function render(): void {
   const isShared = shared(current);
   const active = placing ? next < fleet.length : !setup && !finished && state.yourTurn;
   const shipName = (i: number) => (fleet.join() === '5,4,3,3,2' ? names[i] : `Navio ${i + 1}`);
-  root.querySelector('.mode')!.textContent = `${size} × ${size}`;
+  root.querySelector('.mode')!.textContent = practice ? 'Treino' : `${size} × ${size}`;
   const layout = root.querySelector<HTMLElement>('.layout')!;
   layout.innerHTML = `<div class="status" role="status"><strong></strong><span></span></div>
     <aside class="roster panel"><h2>Sua frota <span></span></h2><ol></ol></aside>
@@ -382,6 +410,7 @@ function render(): void {
       'Sua vez',
       rules.rulesVersion === 3 ? 'Escolha o alvo. Se acertar, atire de novo!' : 'Escolha uma casa para disparar.',
     );
+  else if (practice) setStatus('Vez do computador', 'Preparando o próximo disparo…', 'waiting');
   else setStatus('Vez do adversário', 'Aguarde para disparar.', 'waiting');
 
   const map = board(
@@ -442,6 +471,11 @@ function render(): void {
       });
       details.append(b);
     };
+    if (practice)
+      add('⚄ Sortear frota', false, () => {
+        ships = randomFormation(size, fleet);
+        render();
+      });
     add('↻ Girar navio', !active, () => {
       horizontal = !horizontal;
       render();
@@ -459,7 +493,11 @@ function render(): void {
       true,
     );
     const tip = document.createElement('p');
-    tip.textContent = state.opponentReady ? 'O adversário já está pronto.' : 'Sua formação é secreta.';
+    tip.textContent = practice
+      ? 'Treino solo. Posicione os navios ou sorteie uma formação e confirme.'
+      : state.opponentReady
+        ? 'O adversário já está pronto.'
+        : 'Sua formação é secreta.';
     details.append(tip);
   } else if (setup) {
     details.innerHTML = '<p>Frota em posição. A partida começa quando o adversário confirmar os navios.</p>';
@@ -493,6 +531,7 @@ if (window.parent !== window) {
     initialized = true;
     matchId = value.payload.matchId;
     ticket = value.payload.ticket;
+    practice = value.payload.playerId === 'practice';
     sendBridgeMessage(window.parent, location.origin, {
       protocolVersion: 1,
       type: 'GAME_INITIALIZED',
@@ -510,7 +549,7 @@ if (window.parent !== window) {
     payload: {},
   });
   window.setInterval(() => {
-    void refresh();
+    if (!practice) void refresh();
   }, 2500);
 } else {
   message = 'Abra este jogo pelo Play Hub para entrar em uma partida.';

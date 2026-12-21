@@ -609,3 +609,8 @@ small {
     animation: none !important;
   }
 }
+@media (max-width: 850px) {
+  .details:has(button:nth-of-type(4)) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
