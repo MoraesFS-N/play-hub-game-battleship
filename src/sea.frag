@@ -2,6 +2,10 @@
 precision highp float;
 uniform sampler2D ocean;
 uniform float time;
+uniform float rain;
+uniform vec3 strike;
+uniform mat2 oceanAxes;
+uniform vec2 oceanCenter;
 in vec2 uv;
 out vec4 color;
 
@@ -14,7 +18,8 @@ void swell(vec2 p, vec2 direction, float k, float steepness, float phase, inout 
 }
 
 void main() {
-  vec2 p = uv;
+  vec2 waterUV = oceanAxes * (uv - oceanCenter) + .5;
+  vec2 p = waterUV;
   vec2 slope = vec2(0.);
   vec2 offset = vec2(0.);
   swell(p, vec2(1., .36), 15., .115, .6, slope, offset);
@@ -30,7 +35,29 @@ void main() {
 
   swell(p, vec2(.3, .95), 556., .026, 2.8, slope, offset);
   swell(p, vec2(-.7, .5), 720., .021, .7, slope, offset);
-  vec2 flow = uv * .92 + .04 + offset * 1.5 + slope * .013;
+  // Radial wave packets perturb both the sampled texture and its highlights.
+  float crest = 0.;
+  if(strike.z>0. && strike.z<1.8){
+    vec2 delta=waterUV-strike.xy;
+    float r=length(delta);
+    float front=r-.28*strike.z;
+    float envelope=exp(-front*front*410.)*(1.-smoothstep(.2,1.8,strike.z));
+    float ripple=sin(front*165.)*envelope;
+    vec2 dir=delta/max(r,.001);
+    offset+=dir*ripple*.008;
+    slope+=dir*ripple*.42;
+    crest+=max(ripple,0.)*.34;
+  }
+  if(rain>0.){
+    vec2 cell=waterUV*13.;
+    vec2 hash=fract(sin(mat2(11.21,53.7,43.6,31.1)*floor(cell))*1234.56);
+    vec2 delta=fract(cell)-(.33+.34*hash);
+    float age=fract(time*1.72+hash.x+hash.y);
+    float ring=(1.-smoothstep(.01,.063,abs(length(delta)-age*.245)))*(1.-age);
+    slope+=delta*ring*1.45;
+    crest+=ring*.22;
+  }
+  vec2 flow = waterUV * .92 + .04 + offset * 1.5 + slope * .013;
   vec3 water = texture(ocean, flow).rgb;
   vec2 detail = texture(ocean, flow.yx * 1.83 + vec2(.009, -.014) * time).gb;
   vec2 ripples = (detail - vec2(.32, .38)) * .29;
@@ -42,5 +69,5 @@ void main() {
   vec3 sea = mix(vec3(.025,.36,.42), vec3(.01,.09,.21), depth);
   sea += water * vec3(.22,.51,.56) * (.73 + .38 * dot(normal, light));
   sea += vec3(.66,.92,1.) * (glint * (1. - .65 * depth) + .15 * (detail.x - .32));
-  color = vec4(sea, 1.);
+  color = vec4(sea + crest*vec3(.66,.9,1.), 1.);
 }

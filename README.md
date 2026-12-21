@@ -29,3 +29,33 @@ O indicador Ao vivo confirma a conexão. Ao reconectar ou voltar à aba, o jogo 
 Arraste o próximo navio da lista ou mova um já colocado pelo casco antes de confirmar. Soltar fora da grade ou sobre outra embarcação preserva a formação anterior. A seleção por clique ou teclado continua disponível.
 
 Dia, noite, tempestade e neblina são preferências visuais locais. Só o dono vê a fumaça dos navios danificados ainda em combate. O disparo e o impacto juntos duram cerca de 0,85 s na água e 1,1 s em um navio, sem atrasar a próxima ação.
+
+## Vista do tabuleiro
+
+Use **Inclinada** ou **De cima** durante a preparação ou o combate. A escolha fica salva neste navegador. A projeção visual aplica a mesma transformação à água, às casas, às frotas e aos efeitos. As coordenadas e os comandos enviados à API são os mesmos nas duas vistas. Em telas pequenas a inclinação diminui para facilitar o toque.
+
+Na vista inclinada, os cinco modelos vetoriais de `src/deck.ts` projetam casco, convés e estruturas sobre a grade. A altura compensa a transformação do tabuleiro em cada orientação e tamanho de tela. A vista de cima e o painel de frota mantêm as ilustrações originais.
+
+O mapa aproveita as margens disponíveis no portal. A largura dos cascos na vista inclinada aumenta dentro da faixa de cada navio, preservando o comprimento em casas.
+
+## Câmera, frota 3D e som
+
+Na vista inclinada, abra **Câmera** para girar o mapa, alterar a inclinação ou aproximar até 165%. Com zoom, use a rolagem, o toque ou arraste com o botão central do mouse. **Restaurar** recupera o enquadramento inicial. A vista de cima mantém as ilustrações. Os ajustes de câmera duram até sair do jogo.
+
+O jogo carrega o módulo Three.js separadamente. A frota procedural usa a mesma projeção das casas e reage às ondas do mar. Reflexos, espuma, sombras, luzes e destroços são locais. Sem WebGL 2 a vista inclinada mantém os modelos vetoriais. A licença MIT do Three.js acompanha o build. A preferência de movimento reduzido desativa trajetórias animadas, oscilação, relâmpagos e partículas.
+
+O botão de som ativa o áudio sintetizado no navegador. O som começa desligado e pausa quando a aba fica oculta. O cliente mostra apenas navios próprios e destroços que o servidor já revelou. A origem de um disparo recebido é ilustrativa. A câmera e os efeitos não enviam comandos nem mudam a vez.
+
+O oceano, a chuva, a névoa e a iluminação ocupam todo o painel central. A projeção da água acompanha o giro e o zoom. Somente as casas delimitadas pela grade aceitam jogadas.
+
+### Ambientação e disparos
+
+O cenário **Ciclo dia e noite** alterna a iluminação em três minutos. O farol e os rochedos aparecem nos cantos livres da vista inclinada. O jogo oculta esses elementos ao ampliar ou girar para um ângulo sem espaço suficiente. As gaivotas se recolhem durante a tempestade.
+
+Na vista 3D, os canhões de uma embarcação própria disponível giram e recuam. A câmera mantém o enquadramento escolhido durante os disparos. Impactos e pingos de chuva perturbam a superfície com WebGL 2. Marcas de desgaste, danos e fragmentos são decorativos. Os efeitos usam somente a projeção autorizada. O X vermelho marca acertos e o cinza indica água. Os cantos dourados indicam o último disparo observado individualmente. Passe o cursor na casa para consultar o resultado.
+
+### Sala e frota
+
+No multiplayer o cenário é fixo. A escolha de pintura e bandeira durante a preparação vale para a frota inteira e é salva ao confirmar. O treino permite experimentar cenários e cores sem salvar na conta.
+
+O relógio usa remainingMs do servidor. Ao zerar, o jogo busca a revisão atual e evita repetir um tiro antigo em partidas cronometradas. A conexão permanece ativa após o resultado para solicitar, aceitar, cancelar ou recusar revanche. A troca de roundId limpa a formação e os marcadores.

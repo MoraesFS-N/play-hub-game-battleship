@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 100">
+ <defs><g id="rock">
+ <path d="M3 49 Q4 41 32 34L75 37 97 53 52 70 22 64Z" fill="#23b5bc" opacity=".45" stroke="#77dad9" stroke-width="6"/>
+ <path d="M8 49 29 37 66 33 93 52 53 65 27 60Z" fill="#173343" stroke="#b5ede6" stroke-width="3" stroke-dasharray="16 3 5 2"/>
+ <path d="M10 48 26 31 39 9 66 17 78 36 91 50 57 61 32 55Z" fill="#253341"/>
+ <path d="M10 48 26 31 39 9 66 17 49 21 36 45Z" fill="#a5aea0"/>
+ <path d="m36 45 13-24 17-4-10 34Zm31 4 11-13 13 14-9-4Z" fill="#526776"/>
+ <path d="m26 31 13-22 27 8-17 4Z" fill="#799273"/>
+ </g></defs>
+ <use href="#rock" transform="translate(2 40) scale(.44)"/>
+ <use href="#rock" transform="translate(76 2) scale(.96)"/>
+ <use href="#rock" transform="translate(41 24) scale(.84)"/>
+ <use href="#rock" transform="translate(128 53) scale(.45)"/>
+</svg>

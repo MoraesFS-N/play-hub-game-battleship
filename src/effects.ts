@@ -1,3 +1,6 @@
+import { fire, launchDelay, travel, impactDelay } from './atmosphere';
+import type { Cell, Ship } from './placement';
+import { fireSound } from './sound';
 import type { Shot } from './tactical';
 
 // Keep continuous animations in phase when a new projection rebuilds the board.
@@ -6,10 +9,67 @@ export function motionPhase(element: HTMLElement, duration: number, offset: numb
   element.style.setProperty('--phase', -((performance.now() + offset) % duration) + 'ms');
 }
 
-const flight = 160;
+function projectile(mark: HTMLElement, source: Ship | undefined, size: number) {
+  const map = mark.closest<HTMLElement>('.map');
+  if (!map) return;
+  const box = map.getBoundingClientRect();
+  const canvas = document.createElement('canvas');
+  canvas.className = 'trajectory';
+  canvas.width = box.width;
+  canvas.height = box.height;
+  const c = canvas.getContext('2d');
+  if (!c) return;
+  map.append(canvas);
+  const center = (el: Element) => {
+    const b = el.getBoundingClientRect();
+    return [b.left - box.left + b.width / 2, b.top - box.top + b.height / 2];
+  };
+  const [x, y] = center(mark);
+  let a = box.width * 0.12,
+    b = box.height * 0.18;
+  if (source) {
+    const cells = map.querySelectorAll('.cell'),
+      index = source.start.row * size + source.start.column;
+    const [sx, sy] = center(cells[index]);
+    const [ex, ey] = center(cells[index + (source.length - 1) * (source.horizontal ? 1 : size)]);
+    a = sx + (ex - sx) * 0.84;
+    b = sy + (ey - sy) * 0.84;
+  }
+  const height = Math.min(y - 8, b - 8, 40 + Math.hypot(x - a, y - b) * 0.23);
+  const start = performance.now();
+  function draw(now: number) {
+    const t = Math.min(1, (now - start) / travel);
+    if (t >= 1 || !canvas.isConnected) {
+      canvas.remove();
+      return;
+    }
+    c!.clearRect(0, 0, canvas.width, canvas.height);
+    c!.shadowBlur = 8;
+    c!.shadowColor = '#ff9927';
+    for (let i = 14; i >= 0; i--) {
+      const u = Math.max(0, t - i * 0.014);
+      c!.globalAlpha = 1 - i / 15;
+      c!.fillStyle = i ? '#ffb656' : '#fffee3';
+      c!.beginPath();
+      c!.arc(a + (x - a) * u, b + (y - b) * u - 4 * height * u * (1 - u), i ? 2 : 4, 0, Math.PI * 2);
+      c!.fill();
+    }
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+}
 
-export function impact(mark: HTMLElement, result: Shot['result']) {
+export function impact(
+  mark: HTMLElement,
+  result: Shot['result'],
+  source: Ship | undefined,
+  size: number,
+  target: Cell,
+) {
+  fireSound(result === 'MISS', result === 'SUNK', launchDelay / 1000, impactDelay / 1000);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const start = performance.now();
+  fire({ origin: source?.start, target, size, fired: start });
   const splash = result === 'MISS';
   const sunk = result === 'SUNK';
   const burst = document.createElement('span');
@@ -48,9 +108,9 @@ export function impact(mark: HTMLElement, result: Shot['result']) {
     c.fillRect(x - radius, y - radius, 2 * radius, 2 * radius);
   }
 
-  const start = performance.now();
+  window.setTimeout(() => projectile(mark, source, size), launchDelay);
   function draw(now: number) {
-    const ms = now - start - flight;
+    const ms = now - start - impactDelay;
     if (ms >= duration || !burst.isConnected) {
       burst.remove();
       return;
@@ -58,26 +118,7 @@ export function impact(mark: HTMLElement, result: Shot['result']) {
     const c = ctx!;
     c.clearRect(-256, -256, 512, 512);
     c.save();
-    if (ms < 0) {
-      // The projectile accelerates into the center of the selected square.
-      const distance = 1 - Math.pow(1 + ms / flight, 2);
-      c.translate(68 * distance, -180 * distance);
-      c.rotate(0.36);
-      const trail = c.createLinearGradient(0, -65, 0, 0);
-      trail.addColorStop(0, '#fff0');
-      trail.addColorStop(1, '#ffdf76');
-      c.fillStyle = trail;
-      c.fillRect(-3, -65, 6, 65);
-      c.fillStyle = '#142639';
-      c.strokeStyle = '#fff3ba';
-      c.lineWidth = 2;
-      c.beginPath();
-      c.ellipse(0, 0, 7, 12, 0, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-      c.fillStyle = '#ffc350';
-      c.fillRect(-6, 1, 12, 3);
-    } else {
+    if (ms >= 0) {
       // Compress the trajectory without reducing the distance travelled.
       const t = (ms / duration) * (sunk ? 1.36 : 0.96);
       const progress = ms / duration;
@@ -120,6 +161,21 @@ export function impact(mark: HTMLElement, result: Shot['result']) {
           splash ? '#efffff' : '#fff687',
           splash ? '#42cfff99' : '#ff3900',
         );
+      }
+      if (!splash) {
+        c.globalCompositeOperation = 'source-over';
+        for (const p of particles.slice(0, 12)) {
+          c.save();
+          c.globalAlpha = 1 - progress;
+          c.translate(p.x * t * 0.7, p.y * t * 0.74 + 220 * t * t);
+          c.rotate(t * p.width * 5);
+          c.fillStyle = '#352d2a';
+          c.fillRect(-4, -2, 8, 4);
+          c.fillStyle = '#ffbd54';
+          c.fillRect(-4, -2, 8, 1);
+          c.restore();
+        }
+        c.globalCompositeOperation = 'lighter';
       }
       c.lineCap = 'round';
       for (const [i, p] of particles.entries()) {

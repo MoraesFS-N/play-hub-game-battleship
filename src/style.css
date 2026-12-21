@@ -25,9 +25,9 @@ body {
   overflow-x: clip;
 }
 .shell {
-  max-width: 1180px;
+  max-width: 1260px;
   margin: auto;
-  padding: clamp(8px, 2vw, 24px);
+  padding: clamp(6px, 1.2vw, 16px);
 }
 header,
 h1,
@@ -315,13 +315,14 @@ small {
   gap: 2px;
   aspect-ratio: 1;
   overflow: hidden;
-  background:
-    radial-gradient(ellipse at 14% 20%, #18c8bd66, transparent 67%),
-    linear-gradient(145deg, #03729566, #041b49bb),
-    url('./assets/ocean-water.png') center/cover;
+  background: linear-gradient(145deg, #1acfc31c, #041b4940);
+  box-shadow:
+    0 0 0 2px #81e1ff,
+    0 0 20px #37bada66;
   border-radius: 8px;
 }
 .sea {
+  background: url('./assets/ocean-water.png') center/cover;
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -334,7 +335,10 @@ small {
   height: 100%;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .sea:empty {
+  .sea:empty:before {
+    content: '';
+    position: absolute;
+    inset: 0;
     background: url('./assets/ocean-water.png') center/cover;
     opacity: 0.45;
     animation: current 15s ease-in-out infinite alternate;
@@ -484,7 +488,7 @@ small {
   opacity: 0.2;
 }
 .sinking {
-  animation: sink 0.94s 0.16s ease-out;
+  animation: sink 0.94s var(--strike) ease-out;
 }
 @keyframes sink {
   25% {
@@ -519,21 +523,49 @@ small {
   pointer-events: none;
   overflow: hidden;
 }
-.shot-mark:before,
-.shot-mark:after {
-  content: '';
+
+.shot-mark svg {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 124%;
-  height: max(3px, 12%);
-  border-radius: 3px;
-  background: currentColor;
-  box-shadow: 0 1px 4px #001a25;
-  transform: translate(-50%, -50%) rotate(45deg);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.shot-mark:after {
-  transform: translate(-50%, -50%) rotate(-45deg);
+.shot-mark.hit {
+  background: radial-gradient(#7a09147a, #ff493621);
+  color: #ff5049;
+  --weight: 5.4;
+}
+.shot-mark.miss {
+  background: #001b3040;
+  color: #c4cfd7;
+  --weight: 3.7;
+}
+.shot-mark .outline {
+  stroke: #021529;
+  stroke-width: calc(var(--weight) + 2.8);
+}
+.shot-mark .ink {
+  stroke: currentColor;
+  stroke-width: var(--weight);
+}
+.shot-mark .corners {
+  stroke: #ffedb0;
+  stroke-width: 2.1;
+}
+.shot-mark.fresh .ink {
+  stroke-dasharray: 41;
+  animation: trace 0.23s var(--strike) ease-out backwards;
+}
+@keyframes trace {
+  from {
+    stroke-dashoffset: 41;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 .impact {
   position: relative;
@@ -548,7 +580,7 @@ small {
   top: -350%;
 }
 .fresh {
-  animation: stamp 0.3s 0.27s ease-out backwards;
+  animation: stamp 0.3s var(--strike) ease-out backwards;
 }
 
 @keyframes stamp {
@@ -642,7 +674,7 @@ small {
   .layout {
     grid-template-columns: 100%;
     gap: 10px;
-    max-width: 590px;
+    max-width: 650px;
     margin: auto;
   }
   .status,
@@ -824,14 +856,14 @@ body[data-scene='storm'] .sea {
 body[data-scene='fog'] {
   background: linear-gradient(165deg, #43606f, #0c2438 64%);
 }
-body:is([data-scene='fog'], [data-scene='storm']) .board:after {
+body:is([data-scene='fog'], [data-scene='storm']) .map:after {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: 0;
+  z-index: -1;
 }
-body[data-scene='fog'] .board:after {
+body[data-scene='fog'] .map:after {
   background:
     radial-gradient(ellipse at 25% 32%, #d3e7ed7a, transparent 42%),
     radial-gradient(ellipse at 65% 75%, #d1e4e96b, transparent 53%);
@@ -843,7 +875,7 @@ body[data-scene='fog'] .board:after {
     background-position: 100% 0;
   }
 }
-body[data-scene='storm'] .board:after {
+body[data-scene='storm'] .map:after {
   background-image: url('./assets/rain.svg');
   opacity: 0.55;
   animation: rain 0.86s linear infinite;
@@ -858,4 +890,598 @@ body[data-scene='storm'] .board:after {
     transform: translate(10%, -55%);
     opacity: 0.6;
   }
+}
+
+.views {
+  display: flex;
+  width: fit-content;
+  margin: 0 auto 14px;
+  background: #031828;
+  border: 1px solid #28516a;
+  padding: 3px;
+  border-radius: 12px;
+}
+.views button {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 13px;
+  padding: 7px 11px;
+  background: transparent;
+  color: #acc9dd;
+  border-color: transparent;
+}
+.views svg {
+  width: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+.views button[aria-pressed='true'] {
+  background: #104747;
+  border-color: #2d948a;
+  color: var(--mint);
+}
+.angled .shell {
+  max-width: 1440px;
+}
+@media (min-width: 851px) {
+  .angled .layout {
+    grid-template-columns: minmax(184px, 1fr) minmax(0, 3.6fr) minmax(184px, 1fr);
+  }
+}
+.angled .map {
+  padding: 14px;
+}
+.angled .ocean-view {
+  position: relative;
+  aspect-ratio: 100 / 72;
+  margin-bottom: 20px;
+}
+/* Project the grid as a single plane. Both column vectors span one viewport width together. */
+.angled .board {
+  position: absolute;
+  width: 100%;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  transform: translateY(24%) matrix(0.66, -0.24, 0.34, 0.48, 0, 0);
+  border-radius: 5px;
+  box-shadow:
+    0 0 0 2px #81e1ff,
+    0 5px 0 2px #14668e,
+    0 10px 0 2px #073756,
+    0 24px 38px #001121bb;
+  --axis: clamp(24px, 2.6vw, 34px);
+}
+.angled .cell {
+  border-radius: 2px;
+  border-color: #92dcff80;
+}
+.angled .axis b {
+  transform: matrix(1.08, 0.54, -0.76, 1.49, 0, 0);
+}
+.vessel picture,
+.angled .vessel .profile {
+  display: none;
+}
+.angled .vessel picture {
+  display: contents;
+}
+.angled .vessel:not(.wreck) picture img {
+  filter: drop-shadow(0 3px 2px #001523aa);
+}
+.angled .submarine picture img {
+  mask-image: none;
+}
+.angled .vessel:after {
+  inset: 8% 0 0;
+  height: auto;
+  background:
+    url('./assets/foam.svg') repeat-x left 10%/52% 8%,
+    url('./assets/foam.svg') repeat-x left 90%/52% 8%;
+  animation-name: deck-wake;
+  mask-image: radial-gradient(ellipse 50% 49%, transparent 63%, black 85%, transparent 100%);
+  opacity: 0.55;
+}
+@keyframes deck-wake {
+  to {
+    background-position:
+      108.3333% 10%,
+      108.3333% 90%;
+  }
+}
+.angled .vessel.wreck:after {
+  opacity: 0;
+}
+@media (max-width: 600px) {
+  .angled .map {
+    padding: 9px;
+  }
+  .angled .ocean-view {
+    aspect-ratio: 100/86;
+    margin-bottom: 16px;
+  }
+  .angled .board {
+    transform: translateY(18%) matrix(0.8, -0.18, 0.2, 0.68, 0, 0);
+    --axis: 20px;
+  }
+  .angled .axis b {
+    transform: matrix(1.05, 0.28, -0.31, 1.24, 0, 0);
+  }
+}
+
+.fleet-layer {
+  grid-area: 2/2/-1/-1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.angled .rendered .ship-overlay:not(:has(.wreck)),
+body:not(.angled) .fleet-layer,
+body:not(.angled) .camera {
+  display: none;
+}
+body[data-scene='storm'] .map:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #d7ebff;
+  opacity: var(--flash, 0);
+  z-index: 1;
+}
+.bubbles {
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+}
+.bubbles i {
+  position: absolute;
+  border-radius: 50%;
+  border: 2px solid #aeebff;
+  width: 9px;
+  height: 9px;
+  opacity: 0;
+  animation: bubble 0.75s ease-out;
+}
+@keyframes bubble {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.35);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(12px, -30px) scale(1.6);
+  }
+}
+.toolbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+  position: relative;
+  z-index: 7;
+}
+.toolbar .views {
+  margin: 0;
+}
+.camera summary,
+.sound {
+  font-size: 13px;
+  color: #bceaf9;
+  border-radius: 9px;
+  border: 1px solid #326078;
+  padding: 8px;
+  cursor: pointer;
+  background: #0b283b;
+}
+.sound[aria-pressed='true'] {
+  color: var(--mint);
+}
+.camera div {
+  display: grid;
+  gap: 10px;
+  border: 1px solid #326078;
+  background: #071e32f7;
+  box-shadow: 0 10px 25px #02101bb0;
+  padding: 14px;
+  border-radius: 12px;
+  width: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  align-items: center;
+}
+.camera label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+}
+.camera[open] {
+  display: contents;
+}
+.camera[open] summary {
+  color: var(--mint);
+  border-color: #2d948a;
+}
+.camera[open] div {
+  flex-basis: 100%;
+  order: 3;
+  padding: 8px;
+}
+.camera button {
+  padding: 7px;
+}
+.camera input {
+  min-width: 0;
+  width: 100%;
+  accent-color: var(--mint);
+}
+.angled .lens {
+  aspect-ratio: var(--ratio);
+  position: relative;
+  margin-bottom: 20px;
+}
+.angled .lens.magnified {
+  overflow: auto;
+  scrollbar-color: #438792 #062338;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.angled .lens .ocean-view {
+  width: var(--zoom);
+  aspect-ratio: var(--ratio);
+  margin: 0;
+  overflow: clip;
+  overflow-clip-margin: 12px;
+}
+.angled .lens .board {
+  transform: var(--plane);
+}
+.angled .lens .axis b {
+  transform: var(--upright);
+}
+@media (max-width: 720px) {
+  header {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .sound {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .toolbar {
+    gap: 4px;
+  }
+  .views button,
+  .camera summary {
+    font-size: 12px;
+    padding: 6px;
+  }
+}
+@media (max-width: 560px) {
+  .sound {
+    order: 4;
+  }
+  .scene {
+    width: auto;
+    flex: 1;
+  }
+}
+.map {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #072739;
+}
+.sea:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(#011522b8, transparent 24%, transparent 74%, #011420d9),
+    radial-gradient(ellipse at center, transparent 45%, #00162887 100%);
+}
+.map .legend {
+  position: relative;
+  z-index: 1;
+  color: #e1f7ff;
+  text-shadow: 0 1px 4px #001423;
+}
+.map .views,
+.map .camera summary {
+  box-shadow: 0 3px 14px #00162759;
+}
+.map .cell:not(.occupied):not(.valid):not(.invalid):not(:hover):not(:focus-visible) {
+  background: #072e4f40;
+}
+.trajectory {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.angled .rendered .ship-overlay:has(.wreck) {
+  opacity: 0.39;
+  filter: grayscale(0.9) sepia(0.3);
+}
+.angled .rendered .ship-overlay.sinking {
+  animation: submerge 1.35s ease-out;
+}
+@keyframes submerge {
+  0%,
+  48% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0.39;
+  }
+}
+.angled .lens .axis {
+  font-size: clamp(12px, 1.4vw, 16px);
+}
+.angled .lens .smoke {
+  transform: var(--upright);
+}
+.angled .lens .axis b {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .camera summary {
+    transition: color 0.18s ease-out;
+  }
+}
+.smoke.severe:before {
+  content: '';
+  position: absolute;
+  inset: 19% 23%;
+  background: radial-gradient(ellipse, #fff7bd 5%, #ffa032 21%, #fe4d12aa 38%, transparent 66%);
+  animation: burn 0.32s ease-in-out infinite alternate;
+}
+@keyframes burn {
+  to {
+    transform: translateY(-13%) scale(0.91, 1.3);
+    opacity: 0.75;
+  }
+}
+
+.coast {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: -1;
+  filter: brightness(var(--coast-light, 1));
+}
+.headland,
+.skerries {
+  position: absolute;
+  width: 20%;
+  background: center/contain no-repeat;
+  filter: drop-shadow(2px 4px 3px #00162477);
+}
+.headland {
+  top: 0;
+  left: 2%;
+  aspect-ratio: 4/3;
+  background-image: url('./assets/headland.svg');
+}
+.headland i {
+  position: absolute;
+  left: 51.5%;
+  top: 15%;
+  width: 83%;
+  height: 24%;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, #ffdf8eaa, transparent);
+  clip-path: polygon(0 44%, 100% 0, 100% 100%, 0 56%);
+  animation: sweep 9s ease-in-out infinite alternate;
+}
+@keyframes sweep {
+  from {
+    transform: translateY(-50%) rotate(-12deg);
+  }
+  to {
+    transform: translateY(-50%) rotate(35deg);
+  }
+}
+.skerries {
+  right: 1%;
+  bottom: 0;
+  width: 19%;
+  aspect-ratio: 1.8;
+  background-image: url('./assets/skerries.svg');
+}
+.gull {
+  position: absolute;
+  width: 4%;
+  height: 3%;
+  animation: soar 34s linear var(--offset) infinite;
+  filter: drop-shadow(1px 5px 2px #001425);
+}
+.gull:before,
+.gull:after {
+  content: '';
+  position: absolute;
+  top: 42%;
+  width: 53%;
+  height: 62%;
+  background: linear-gradient(90deg, #183347 15%, #fff 32%);
+  clip-path: polygon(0 70%, 27% 14%, 57% 0, 100% 50%, 100% 94%, 54% 28%, 27% 36%);
+  transform-origin: right center;
+  animation: flap var(--flap) ease-in-out infinite alternate;
+}
+.gull:after {
+  right: 0;
+  left: auto;
+  transform-origin: left center;
+  scale: -1 1;
+  translate: 100%;
+}
+@keyframes soar {
+  0% {
+    left: -8%;
+    transform: rotate(8deg);
+  }
+  45% {
+    transform: translateY(-140%) rotate(-10deg);
+  }
+  100% {
+    left: 108%;
+    transform: rotate(18deg);
+  }
+}
+@keyframes flap {
+  to {
+    transform: rotate(25deg) scaleY(0.65);
+  }
+}
+body:not(.angled) .coast,
+.map:has(.magnified) .coast,
+.map:has(.rotated) .coast {
+  display: none;
+}
+body[data-scene='storm'] .gull {
+  display: none;
+}
+body[data-scene='night'] .coast {
+  filter: brightness(0.68) saturate(0.85);
+}
+body[data-scene='cycle'] .sea {
+  filter: brightness(var(--brightness)) hue-rotate(var(--hue));
+}
+@media (max-width: 600px) {
+  .headland {
+    width: 19%;
+    left: 1%;
+  }
+  .skerries {
+    width: 16%;
+  }
+  .gull {
+    width: 5%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gull {
+    display: none;
+  }
+}
+.flotsam {
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+}
+.flotsam.surfacing {
+  animation: surface 0.7s calc(var(--strike) + 0.36s) backwards;
+}
+.flotsam i {
+  position: absolute;
+  width: clamp(5px, 1vw, 12px);
+  height: 4px;
+  border: 1px solid #30201b;
+  background: #ad7652;
+  box-shadow: 1px 2px 1px #001b2eaa;
+  animation: drift var(--period) var(--phase) ease-in-out infinite alternate;
+}
+.flotsam i:nth-child(even) {
+  background: #758188;
+  border-color: #223847;
+  rotate: 67deg;
+  height: 6px;
+}
+@keyframes drift {
+  from {
+    transform: translate(-2px, 1px) rotate(10deg);
+  }
+  to {
+    transform: translate(5px, -5px) rotate(-23deg);
+  }
+}
+@keyframes surface {
+  from {
+    opacity: 0;
+    transform: scale(0.65);
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.scene:disabled {
+  opacity: 1;
+  appearance: none;
+  cursor: default;
+}
+.turn-clock {
+  font-variant-numeric: tabular-nums;
+  border-radius: 20px;
+  padding: 6px 12px;
+  background: #103853;
+  color: #91e3ff;
+}
+.turn-clock.urgent {
+  background: #52232c;
+  color: #ffb6a5;
+}
+.livery {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-around;
+  gap: 10px;
+  padding-top: 14px;
+}
+.livery fieldset {
+  display: flex;
+  gap: 6px;
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+.livery legend {
+  font-size: 13px;
+  color: #aac5d4;
+  margin-bottom: 7px;
+}
+.livery button {
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--choice);
+  border: 4px solid #112c40;
+}
+.livery button[aria-pressed='true'] {
+  outline: 2px solid white;
+}
+.livery fieldset:last-child button {
+  border-radius: 6px;
+}
+.tint {
+  position: absolute;
+  inset: 0;
+  mask: center / 100% 100% no-repeat;
+  opacity: 0.6;
+  z-index: 1;
+  pointer-events: none;
+}
+.pennant {
+  position: absolute;
+  top: 8%;
+  left: 55%;
+  width: 13%;
+  max-width: 20px;
+  height: 24%;
+  clip-path: polygon(0 0, 100% 0, 75% 50%, 100% 100%, 0 100%);
+  z-index: 2;
+}
+.angled :is(.tint, .pennant) {
+  display: none;
 }
