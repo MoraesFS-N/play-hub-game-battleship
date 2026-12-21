@@ -9,3 +9,9 @@ Clone o repositório com `git clone --recurse-submodules` e acesso ao repositór
 O jogo é carregado pelo portal em um iframe na mesma origem. O handshake usa o SDK, checa origem e janela, e recebe um ingresso temporário vinculado à sessão e à partida. Após entrar, a interface consulta a API periodicamente; o servidor valida cada comando, assegura turnos e bloqueia jogadas simultâneas incompatíveis. Atualizar a página ou retornar à sala permite reabrir a partida. O modo PRO continua desabilitado por padrão na API.
 
 Uma saída da sala encerra a partida atual e os jogadores precisam se marcar prontos novamente. Assets licenciados estão documentados em `public/assets/README.md`.
+
+## Mapa e avisos
+
+Durante a preparação, passe o cursor ou use o foco do teclado para visualizar a posição do navio. Girar muda a direção entre direita e baixo. No combate, o mapa destaca os eixos do alvo e avisa sobre fogo amigo. As barras mostram as casas intactas de cada navio da sua frota. O radar indica a coordenada em foco, sem detectar embarcações ocultas.
+
+O painel usa a projeção da API. Se chegarem vários disparos juntos, o aviso resume o lote sem presumir uma ordem. Em telas estreitas os controles e a frota ficam abaixo do mapa. A preferência de movimento reduzido desativa as animações.
