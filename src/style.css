@@ -341,8 +341,7 @@ small {
   overflow: hidden;
   background:
     radial-gradient(ellipse at 14% 20%, #18c8bd66, transparent 67%),
-    linear-gradient(145deg, #03729566, #041b49bb),
-    url('./assets/ocean-water.png') center/cover;
+    linear-gradient(145deg, #075d7e, #082d50);
   border-radius: 8px;
 }
 .board:before,
