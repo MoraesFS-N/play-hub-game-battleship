@@ -15,3 +15,7 @@ Uma saída da sala encerra a partida atual e os jogadores precisam se marcar pro
 Durante a preparação, passe o cursor ou use o foco do teclado para visualizar a posição do navio. Girar muda a direção entre direita e baixo. No combate, o mapa destaca os eixos do alvo e avisa sobre fogo amigo. As barras mostram as casas intactas de cada navio da sua frota. O radar indica a coordenada em foco, sem detectar embarcações ocultas.
 
 O painel usa a projeção da API. Se chegarem vários disparos juntos, o aviso resume o lote sem presumir uma ordem. Em telas estreitas os controles e a frota ficam abaixo do mapa. A preferência de movimento reduzido desativa as animações.
+
+## Treino solo
+
+O ingresso com `playerId` igual a `practice` seleciona o treino clássico. O jogador pode sortear uma formação antes de confirmar. Após um erro, o cliente aguarda dois segundos e solicita a jogada do computador. Somente a API escolhe o alvo. Sair retorna ao catálogo e abrir outro treino substitui o anterior.
