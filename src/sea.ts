@@ -1,3 +1,4 @@
+import { salvo, impactDelay } from './atmosphere';
 import ocean from './assets/ocean-water.png';
 import fragment from './sea.frag?raw';
 
@@ -43,6 +44,8 @@ export function createSea(): HTMLElement {
   const clock = gl.getUniformLocation(program, 'time');
   const axes = gl.getUniformLocation(program, 'oceanAxes');
   const center = gl.getUniformLocation(program, 'oceanCenter');
+  const strike = gl.getUniformLocation(program, 'strike');
+  const rain = gl.getUniformLocation(program, 'rain');
   const image = new Image();
   image.onload = () => {
     const texture = gl.createTexture();
@@ -89,6 +92,14 @@ export function createSea(): HTMLElement {
         ]);
         previous = now;
         gl.uniform1f(clock, now / 1000);
+        gl.uniform1f(rain, document.body.dataset.scene === 'storm' ? 1 : 0);
+        if (salvo)
+          gl.uniform3f(
+            strike,
+            (salvo.target.column + 0.5) / salvo.size,
+            (salvo.target.row + 0.5) / salvo.size,
+            (now - salvo.fired - impactDelay) / 1000,
+          );
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
       frame = requestAnimationFrame(draw);

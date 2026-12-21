@@ -1,3 +1,4 @@
+import { impactDelay, lighting } from './atmosphere';
 import { controls } from './camera';
 import { soundControl, weatherSound } from './sound';
 import type { VisibleShip } from './fleet3d';
@@ -99,6 +100,15 @@ try {
   /* Storage can be disabled. */
 }
 let newShot: Shot | undefined;
+let lastImpact: string | undefined;
+function updateLighting() {
+  if (document.body.dataset.scene !== 'cycle') return;
+  const sun = lighting('cycle', performance.now() / 1000);
+  document.body.style.setProperty('--brightness', String(0.56 + sun * 0.44));
+  document.body.style.setProperty('--coast-light', String(0.65 + sun * 0.35));
+  document.body.style.setProperty('--hue', 20 - 20 * sun - 27 * Math.sin(sun * Math.PI) + 'deg');
+}
+window.setInterval(updateLighting, 1000);
 let launchFrom: number | undefined;
 
 async function request<T = Match>(path: string, body?: unknown): Promise<T> {
@@ -154,6 +164,7 @@ async function refresh(): Promise<void> {
       );
       if (latest.length) {
         if (latest.length === 1) newShot = latest[0];
+        else lastImpact = undefined;
         showShotResult(latest, updated, true);
       }
     }
@@ -244,6 +255,7 @@ function board(
   const grid = document.createElement('div');
   grid.className = 'board';
   wrapper.append(sea);
+  wrapper.style.setProperty('--strike', impactDelay + 'ms');
   grid.style.gridTemplateColumns = `var(--axis) repeat(${size},minmax(0,1fr))`;
   grid.setAttribute('role', 'group');
   grid.setAttribute('aria-label', 'Oceano compartilhado');
@@ -285,6 +297,7 @@ function board(
       warning.textContent = 'Risco de fogo amigo';
     }
   };
+  if (newShot) lastImpact = coordinate(newShot.cell);
   const buttons: HTMLButtonElement[] = [];
   const resultName = (shot: Shot) =>
     shot.result === 'MISS' ? 'água' : shot.result === 'SUNK' ? 'navio afundado' : 'acerto';
@@ -327,6 +340,20 @@ function board(
         mark.style.gridColumn = String(column + 2);
         mark.style.gridRow = String(row + 2);
         mark.setAttribute('aria-hidden', 'true');
+        const latest = coordinate({ row, column }) === lastImpact;
+        if (latest) mark.classList.add('latest');
+        mark.innerHTML = `<svg viewBox="0 0 40 40" aria-hidden="true">
+          <path class="outline" d="M6 6L34 34M34 6L6 34"/>
+          <path class="ink" d="M6 6L34 34M34 6L6 34"/>
+          ${latest ? '<path class="corners" d="M2 11V2H11M29 2H38V11M38 29V38H29M11 38H2V29"/>' : ''}
+        </svg>`;
+        if (latest) button.setAttribute('aria-label', button.getAttribute('aria-label') + ', último disparo');
+        button.title = button.getAttribute('aria-label')!;
+        button.addEventListener('pointerenter', () => {
+          aim({ row, column });
+          root.querySelector<HTMLElement>('.warning')!.textContent = resultName(shots[0]);
+        });
+        button.addEventListener('pointerleave', () => aim());
         grid.append(mark);
         if (newShot && newShot.cell.row === row && newShot.cell.column === column)
           impact(
@@ -341,6 +368,7 @@ function board(
                 )
               : undefined,
             size,
+            newShot.cell,
           );
       }
     }
@@ -385,6 +413,21 @@ function board(
       sunk: vessel.classList.contains('wreck'),
       sinking: overlay.classList.contains('sinking'),
     });
+    if (vessel.classList.contains('wreck')) {
+      const debris = document.createElement('span');
+      debris.className = 'flotsam';
+      debris.style.gridArea = overlay.style.gridArea;
+      debris.setAttribute('aria-hidden', 'true');
+      for (let i = 0; i < ship.length * 2; i++) {
+        const piece = document.createElement('i');
+        piece.style.left = 5 + ((i * 37 + model * 13) % 87) + '%';
+        piece.style.top = 8 + ((i * 53 + model * 19) % 78) + '%';
+        motionPhase(piece, 3400 + i * 230, i * 870);
+        debris.append(piece);
+      }
+      if (overlay.classList.contains('sinking')) debris.classList.add('surfacing');
+      grid.append(debris);
+    }
     if (overlay.classList.contains('sinking')) {
       const bubbles = document.createElement('span');
       bubbles.className = 'bubbles';
@@ -398,7 +441,7 @@ function board(
           '%;top:' +
           Math.random() * 90 +
           '%;animation-delay:' +
-          (330 + Math.random() * 660) +
+          (impactDelay + Math.random() * 660) +
           'ms';
         bubbles.append(bubble);
       }
@@ -477,7 +520,7 @@ function render(): void {
   root.innerHTML = `<section class="shell">
     <header><h1>Batalha Naval</h1><span class="mode"></span>
       <select aria-label="Cenário do mar" class="scene">
-        <option value="day">Dia</option><option value="night">Noite</option>
+        <option value="day">Dia</option><option value="cycle">Ciclo dia e noite</option><option value="night">Noite</option>
         <option value="storm">Tempestade</option><option value="fog">Neblina</option>
       </select>
       <button type="button" class="exit">← ${practice ? 'Sair do treino' : 'Voltar à sala'}</button></header>
@@ -488,8 +531,10 @@ function render(): void {
   picker.value = scene;
   if (!picker.value) picker.value = 'day';
   document.body.dataset.scene = picker.value;
+  updateLighting();
   picker.onchange = () => {
     document.body.dataset.scene = scene = picker.value;
+    updateLighting();
     weatherSound();
     try {
       localStorage.setItem('naval-scene', scene);

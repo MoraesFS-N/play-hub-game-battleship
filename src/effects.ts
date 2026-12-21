@@ -1,4 +1,5 @@
-import type { Ship } from './placement';
+import { fire, launchDelay, travel, impactDelay } from './atmosphere';
+import type { Cell, Ship } from './placement';
 import { fireSound } from './sound';
 import type { Shot } from './tactical';
 
@@ -8,7 +9,6 @@ export function motionPhase(element: HTMLElement, duration: number, offset: numb
   element.style.setProperty('--phase', -((performance.now() + offset) % duration) + 'ms');
 }
 
-const flight = 310;
 function projectile(mark: HTMLElement, source: Ship | undefined, size: number) {
   const map = mark.closest<HTMLElement>('.map');
   if (!map) return;
@@ -36,9 +36,21 @@ function projectile(mark: HTMLElement, source: Ship | undefined, size: number) {
     b = sy + (ey - sy) * 0.84;
   }
   const height = Math.min(y - 8, b - 8, 40 + Math.hypot(x - a, y - b) * 0.23);
+  const lens = map.querySelector<HTMLElement>('.lens');
+  if (lens && !lens.classList.contains('magnified')) {
+    const follow = (px: number, py: number) =>
+      `translate(${(box.width / 2 - px) * 0.045}px,${(box.height / 2 - py) * 0.045}px) scale(1.045)`;
+    const frames = [
+      { transform: 'none' },
+      { transform: follow(a, b), offset: 0.24 },
+      { transform: follow(x, y), offset: 0.67 },
+      { transform: 'none' },
+    ];
+    for (const layer of [lens, canvas]) layer.animate(frames, { duration: travel + 195, easing: 'ease-in-out' });
+  }
   const start = performance.now();
   function draw(now: number) {
-    const t = Math.min(1, (now - start) / flight);
+    const t = Math.min(1, (now - start) / travel);
     if (t >= 1 || !canvas.isConnected) {
       canvas.remove();
       return;
@@ -59,9 +71,17 @@ function projectile(mark: HTMLElement, source: Ship | undefined, size: number) {
   requestAnimationFrame(draw);
 }
 
-export function impact(mark: HTMLElement, result: Shot['result'], source: Ship | undefined, size: number) {
-  fireSound(result === 'MISS', result === 'SUNK', flight / 1000);
+export function impact(
+  mark: HTMLElement,
+  result: Shot['result'],
+  source: Ship | undefined,
+  size: number,
+  target: Cell,
+) {
+  fireSound(result === 'MISS', result === 'SUNK', launchDelay / 1000, impactDelay / 1000);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const start = performance.now();
+  fire({ origin: source?.start, target, size, fired: start });
   const splash = result === 'MISS';
   const sunk = result === 'SUNK';
   const burst = document.createElement('span');
@@ -100,10 +120,9 @@ export function impact(mark: HTMLElement, result: Shot['result'], source: Ship |
     c.fillRect(x - radius, y - radius, 2 * radius, 2 * radius);
   }
 
-  requestAnimationFrame(() => projectile(mark, source, size));
-  const start = performance.now();
+  window.setTimeout(() => projectile(mark, source, size), launchDelay);
   function draw(now: number) {
-    const ms = now - start - flight;
+    const ms = now - start - impactDelay;
     if (ms >= duration || !burst.isConnected) {
       burst.remove();
       return;

@@ -1,3 +1,4 @@
+import { coast } from './atmosphere';
 const narrow = () => window.innerWidth <= 600;
 let focusX = 0.5,
   focusY = 0.5;
@@ -23,7 +24,7 @@ export function cameraPlane() {
 export function controls(view: HTMLElement, grid: HTMLElement) {
   const frame = document.createElement('div');
   frame.className = 'lens';
-  frame.append(view);
+  frame.append(coast(), view);
   const panel = document.createElement('details');
   panel.className = 'camera';
   panel.innerHTML = `<summary>Câmera</summary><div>
@@ -34,6 +35,8 @@ export function controls(view: HTMLElement, grid: HTMLElement) {
   const [turn, lift, scale] = Array.from(panel.querySelectorAll('input'));
   function apply() {
     const { a, b, c, d, h, det } = cameraPlane();
+    const direction = bearing ?? (narrow() ? 14 : 27);
+    frame.classList.toggle('rotated', direction < 14 || direction > 70 || h < 0.68);
     turn.value = String(bearing ?? (narrow() ? 14 : 27));
     lift.value = String(pitch ?? (narrow() ? 59 : 46));
     scale.value = String(zoom * 100);

@@ -76,10 +76,10 @@ export function soundControl() {
   };
   return button;
 }
-export function fireSound(water: boolean, sunk: boolean, delay: number) {
+export function fireSound(water: boolean, sunk: boolean, launch: number, delay: number) {
   if (!enabled || !audio || document.hidden) return;
-  hiss(950, 0.55, 0.26);
-  ring(125, 34, 0.22, 0.34, 0);
+  hiss(950, 0.55, 0.26, launch);
+  ring(125, 34, 0.22, 0.34, launch);
   if (water) {
     hiss(4300, 0.28, 0.66, delay);
     return;

@@ -47,3 +47,9 @@ O jogo carrega o módulo Three.js separadamente. A frota procedural usa a mesma 
 O botão de som ativa o áudio sintetizado no navegador. O som começa desligado e pausa quando a aba fica oculta. O cliente mostra apenas navios próprios e destroços que o servidor já revelou. A origem de um disparo recebido é ilustrativa. A câmera e os efeitos não enviam comandos nem mudam a vez.
 
 O oceano, a chuva, a névoa e a iluminação ocupam todo o painel central. A projeção da água acompanha o giro e o zoom. Somente as casas delimitadas pela grade aceitam jogadas.
+
+### Ambientação e disparos
+
+O cenário **Ciclo dia e noite** alterna a iluminação em três minutos. O farol e os rochedos aparecem nos cantos livres da vista inclinada. O jogo oculta esses elementos ao ampliar ou girar para um ângulo sem espaço suficiente. As gaivotas se recolhem durante a tempestade.
+
+Na vista 3D, os canhões de uma embarcação própria disponível giram e recuam. A câmera acompanha brevemente o projétil quando o zoom está em 100%. Impactos e pingos de chuva perturbam a superfície com WebGL 2. Marcas de desgaste, danos e fragmentos são decorativos. Os efeitos usam somente a projeção autorizada. O X vermelho marca acertos e o cinza indica água. Os cantos dourados indicam o último disparo observado individualmente. Passe o cursor na casa para consultar o resultado.

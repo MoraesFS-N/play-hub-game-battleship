@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 150">
+ <defs>
+  <linearGradient id="stone" x2=".3" y2="1"><stop stop-color="#9ca79c"/><stop offset="1" stop-color="#324456"/></linearGradient>
+  <linearGradient id="wall"><stop stop-color="#bcc8c7"/><stop offset=".33" stop-color="#fff7df"/><stop offset=".7" stop-color="#c4c8c4"/><stop offset="1" stop-color="#607885"/></linearGradient>
+  <radialGradient id="beam"><stop stop-color="#fffbd1"/><stop offset=".23" stop-color="#ffbf5d" stop-opacity=".86"/><stop offset="1" stop-color="#ffb550" stop-opacity="0"/></radialGradient>
+  <g id="pine"><path d="M-1 3h2v-9h-2" fill="#523c2e"/><path d="M0-24-6-9h2l-4 9 8 1 8-1-4-9h2Z" fill="#103b38"/><path d="M0-24-6-9h2l-4 9 7-3Z" fill="#60936c"/></g>
+ </defs>
+ <path d="M12 111 33 93 56 89 65 80 121 73 145 82 178 91 189 106 166 124 128 123 98 137 69 132 47 121 21 122Z" fill="#26caca" stroke="#89ffff" stroke-width="9" opacity=".24"/>
+ <path d="M14 113 45 95 69 87 121 77 164 90 182 106 163 117 125 119 91 134 58 123Z" fill="#163843" stroke="#e0fff9" stroke-width="3" stroke-dasharray="17 3 3 2"/>
+ <path fill="#223541" d="M16 111 44 96 53 79 81 79 107 66 137 75 157 93 177 96 171 111 148 115 131 110 118 120 96 128 68 122 46 112Z"/>
+ <path fill="url(#stone)" d="M16 111 44 96 53 79 107 66 150 84 157 93 177 96 168 102 148 97 129 104 108 122 86 112 66 117 45 107Z"/>
+ <path fill="#182c38" d="m53 79-5 24-15 7 19-4 8-17Zm33 33 7 14 8-24-5-7Zm43-8 3-21 8 17-9 10Zm30-8-8 15 15-8Z"/>
+ <path fill="#61865c" d="m41 95 16-15 48-12 43 14-12 12-30-2-26 13-21-8Z"/>
+ <use href="#pine" x="56" y="90"/><use href="#pine" x="70" y="86"/><use href="#pine" x="82" y="92"/>
+ <use href="#pine" x="136" y="82"/><use href="#pine" x="146" y="89"/>
+ <path d="m88 86 5-53h20l6 53q-13 9-31 0" fill="url(#wall)"/>
+ <path fill="#bd4633" d="m92 43 22 1 1 12-24-1Zm-2 24 26 1 2 12-29-1Z"/>
+ <path d="M89 34h28v-5H89ZM94 29h18V16H94Zm-5-13 14-10 14 10Zm11 73V78h6v11" fill="#132e39"/>
+ <path d="M97 19h12v8H97Z" fill="#ffdf77"/><circle cx="103" cy="23" r="23" fill="url(#beam)"/>
+ <path d="m118 88 10-8 10 5v12l-20-3Z" fill="#e2cfb3"/><path d="m115 88 12-12 14 8-9 6Z" fill="#a74834"/>
+ <path d="m24 131 10-9 12 8-6 6Zm117-7 12-6 7 9-11 4Z" fill="url(#stone)" stroke="#78cbc9"/>
+</svg>

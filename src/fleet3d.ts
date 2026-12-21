@@ -1,3 +1,4 @@
+import { gunAngle, salvo, impactDelay, launchDelay, lighting } from './atmosphere';
 import * as T from 'three';
 import { cameraPlane } from './camera';
 import type { Ship } from './placement';
@@ -22,7 +23,31 @@ const dark = 0x193344,
   steel = 0x809eae,
   white = 0xe7f3fc,
   red = 0xbc4634;
+// Deterministic paint chips and salt streaks shared by all hulls.
+function weathered(color: number) {
+  const material = paint(color);
+  if (!material.map) {
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = 128;
+    const c = tile.getContext('2d')!;
+    c.fillStyle = '#fff';
+    c.fillRect(0, 0, 128, 128);
+    let seed = 47;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 360; i++) {
+      c.fillStyle = i % 5 ? '#46586a33' : '#b94c1b99';
+      c.fillRect(random() * 128, random() * 128, random() * 5, 1 + random() * 9);
+    }
+    const map = new T.CanvasTexture(tile);
+    map.colorSpace = T.SRGBColorSpace;
+    map.wrapS = map.wrapT = T.RepeatWrapping;
+    material.map = map;
+    material.needsUpdate = true;
+  }
+  return material;
+}
 function build({ ship, model }: VisibleShip) {
+  const guns: { mount: T.Group; barrels: T.Group; rest: number }[] = [];
   const group = new T.Group();
   const L = ship.length,
     b = [0.74, 0.62, 0.46, 0.54, 0.48][model];
@@ -64,13 +89,13 @@ function build({ ship, model }: VisibleShip) {
     const geo = new T.ExtrudeGeometry(outline, { depth: height, bevelEnabled: false });
     custom.push(geo);
     geo.rotateX(-Math.PI / 2);
-    const hull = new T.Mesh(geo, paint(color));
+    const hull = new T.Mesh(geo, weathered(color));
     hull.position.y = y;
     hull.castShadow = hull.receiveShadow = true;
     group.add(hull);
   }
   if (sub) {
-    const body = new T.Mesh(sphere, paint(0x305069));
+    const body = new T.Mesh(sphere, weathered(0x305069));
     body.scale.set(L * 0.47, 0.18, 0.21);
     body.position.y = -0.03;
     body.castShadow = true;
@@ -95,9 +120,17 @@ function build({ ship, model }: VisibleShip) {
     }
   } else if (!sub) {
     for (const t of model === 1 ? [-0.32, -0.2, 0.18, 0.31] : [-0.28, 0.25]) {
-      box(t * L, 0.265, 0, 0.25, 0.12, 0.26, dark);
-      box(t * L, 0.33, 0, 0.22, 0.04, 0.245, white);
-      for (const z of [-0.055, 0.055]) box(t * L + Math.sign(t) * 0.17, 0.31, z, 0.28, 0.04, 0.038, dark);
+      const mount = new T.Group(),
+        barrels = new T.Group(),
+        rest = t < 0 ? Math.PI : 0;
+      mount.position.x = t * L;
+      mount.rotation.y = rest;
+      group.add(mount);
+      mount.add(barrels);
+      guns.push({ mount, barrels, rest });
+      box(0, 0.265, 0, 0.25, 0.12, 0.26, dark, mount);
+      box(0, 0.33, 0, 0.22, 0.04, 0.245, white, mount);
+      for (const z of [-0.055, 0.055]) box(0.19, 0.31, z, 0.34, 0.047, 0.042, dark, barrels);
     }
     box(-0.15 * L, 0.36, 0, 0.12, 0.35, 0.18, steel);
     box(-0.15 * L, 0.54, 0, 0.13, 0.05, 0.19, dark);
@@ -141,6 +174,7 @@ function build({ ship, model }: VisibleShip) {
   pivot.add(group, water);
   return {
     pivot,
+    guns,
     group,
     lights,
     flag,
@@ -229,13 +263,15 @@ export function renderer() {
     const t = reduced.matches ? 0 : now / 1000;
     const weather = document.body.dataset.scene,
       storm = weather === 'storm',
-      night = weather === 'night';
+      sun = lighting(weather, now / 1000),
+      night = sun < 0.45;
     const flash = storm && !reduced.matches ? Math.max(0, 1 - (t % 13) / 0.36) ** 3 : 0;
     canvas.closest<HTMLElement>('.map')!.style.setProperty('--flash', String(flash * 0.46));
-    sky.intensity = night ? 0.75 : storm ? 1.1 + flash * 4 : 1.8;
-    light.intensity = night ? 1 : storm ? 1.4 + flash * 6 : weather === 'fog' ? 0.9 : 2.25;
+    sky.intensity = storm ? 1.1 + flash * 4 : 0.75 + sun * 1.05;
+    light.intensity = storm ? 1.4 + flash * 6 : weather === 'fog' ? 0.9 : 1 + sun * 1.25;
     light.color.set(night ? 0x97baff : storm ? 0xbfdcff : 0xffefd6);
-    light.position.set(night ? 6 : -7, storm ? 12 : 8, night ? -4 : 5);
+    if (weather === 'cycle') light.color.setRGB(0.32 + 0.68 * sun, 0.49 + 0.37 * sun, 1 - 0.4 * sun);
+    light.position.set(6 - 13 * sun, storm ? 12 : 8, 9 * sun - 4);
     for (const { object: o, info, since } of fleet.values()) {
       const { x, z } = o.pivot.position;
       const u = 0.5 + x / n,
@@ -243,11 +279,40 @@ export function renderer() {
       const wave = Math.sin(((u + 0.36 * v) * 15) / Math.hypot(1, 0.36) - t * Math.sqrt(15 * 0.185) + 0.6);
       const cross = Math.sin(((v - 0.36 * u) * 24) / Math.hypot(1, 0.36) - t * Math.sqrt(24 * 0.185) + 2.8);
       const strength = storm ? 1.65 : 1;
-      const sink = info.sunk ? (reduced.matches ? 1 : T.MathUtils.clamp((now - since - 290) / 1080, 0, 1)) : 0;
+      const sink = info.sunk
+        ? reduced.matches
+          ? 1
+          : T.MathUtils.clamp((now - since - impactDelay) / 1080, 0, 1)
+        : 0;
       o.group.position.y = (wave * 0.024 + cross * 0.013) * strength - sink * 0.64;
       o.group.rotation.z = cross * 0.022 * strength + Math.sin(sink * Math.PI) * 0.21;
       const wear = info.damage.filter(Boolean).length / info.ship.length;
       o.group.rotation.x = wave * 0.066 * strength + sink * 0.24 + wear * 0.12;
+      const shot = salvo;
+      if (
+        !reduced.matches &&
+        shot?.origin &&
+        !info.revealed &&
+        !info.sunk &&
+        shot.origin.column === info.ship.start.column &&
+        shot.origin.row === info.ship.start.row
+      ) {
+        const elapsed = now - shot.fired;
+        const tx = shot.target.column + 0.5 - n / 2 - x,
+          tz = shot.target.row + 0.5 - n / 2 - z;
+        for (const { mount, barrels, rest } of o.guns) {
+          const turn = gunAngle(info.ship.horizontal, tx, tz, mount.position.x, rest);
+          const aim =
+            T.MathUtils.smoothstep(elapsed, 0, launchDelay) * (1 - T.MathUtils.smoothstep(elapsed, 650, 1450));
+          mount.rotation.y = rest + turn * aim;
+          const recoil = Math.max(0, elapsed - launchDelay);
+          barrels.position.x = -0.105 * Math.sin(Math.min(1, recoil / 245) * Math.PI);
+        }
+      } else
+        for (const gun of o.guns) {
+          gun.mount.rotation.y = gun.rest;
+          gun.barrels.position.x = 0;
+        }
       o.radar.rotation.y = t * 1.55;
       o.flag.rotation.y = 0.32 * Math.sin(t * 6 + x);
       o.lights.forEach((l, i) => {
