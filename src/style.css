@@ -22,3 +22,5 @@
 .cell{background:#0b4f6999}.cell.occupied{background:#558d8799}
 @keyframes wave-drift{from{background-position:0 0}to{background-position:150px 0}}
 @media(prefers-reduced-motion:reduce){.board::before,.board::after{animation:none}}
+/* Water texture supplied for the game, under the animated wave layers. */
+.board{background:linear-gradient(#052e4599,#052e4599),url('./assets/ocean-water.png') center/cover}
