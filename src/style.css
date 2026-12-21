@@ -484,7 +484,7 @@ small {
   opacity: 0.2;
 }
 .sinking {
-  animation: sink 1s ease-out;
+  animation: sink 0.72s 0.13s ease-out;
 }
 @keyframes sink {
   25% {
@@ -539,77 +539,18 @@ small {
   position: relative;
   pointer-events: none;
   z-index: 5;
-  color: #ff8e3c;
 }
-.impact.miss {
-  color: #84edff;
-}
-.impact:before,
-.impact:after {
-  content: '';
+.impact canvas {
   position: absolute;
-  inset: 9%;
-  border-radius: 50%;
-  background: radial-gradient(circle, #fffdd1 12%, #ffe477 35%, #ff6418 55%, #ff352200 71%);
-  animation: flash 0.55s ease-out forwards;
-}
-.impact.sunk:before {
-  inset: -18%;
-}
-.impact:after,
-.impact.miss:before {
-  background: none;
-  border: 2px solid currentColor;
-  box-shadow:
-    0 0 6px currentColor,
-    inset 0 0 6px currentColor;
-  animation: ripple 0.75s ease-out forwards;
-}
-.impact.miss:after {
-  animation-delay: 0.14s;
-  animation-fill-mode: both;
-}
-.impact.miss:before,
-.impact.miss:after {
-  scale: 1 0.68;
-}
-.impact i {
-  position: absolute;
-  top: 46%;
-  left: 46%;
-  width: 9%;
-  height: 12%;
-  border-radius: 70%;
-  background: currentColor;
-  box-shadow: 0 0 4px currentColor;
-}
-.impact i:nth-child(odd) {
-  background: #fff;
-}
-@keyframes flash {
-  from {
-    transform: scale(0.15);
-  }
-  38% {
-    transform: scale(1.4);
-  }
-  to {
-    opacity: 0;
-    transform: scale(1.85);
-  }
-}
-@keyframes ripple {
-  from {
-    transform: scale(0.12);
-  }
-  to {
-    opacity: 0;
-    transform: scale(2.45);
-  }
+  width: 800%;
+  height: 800%;
+  left: -350%;
+  top: -350%;
 }
 .fresh {
-  animation: stamp 0.38s 0.13s ease-out backwards;
+  animation: stamp 0.23s 0.22s ease-out backwards;
 }
+
 @keyframes stamp {
   from {
     opacity: 0;
