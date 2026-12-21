@@ -1,0 +1,46 @@
+#version 300 es
+precision highp float;
+uniform sampler2D ocean;
+uniform float time;
+in vec2 uv;
+out vec4 color;
+
+// Wave packet with deep-water dispersion. Short waves travel more slowly.
+void swell(vec2 p, vec2 direction, float k, float steepness, float phase, inout vec2 slope, inout vec2 offset) {
+  vec2 dir = normalize(direction);
+  float a = dot(dir, p) * k - time * sqrt(k * 0.185) + phase;
+  slope += dir * steepness * cos(a);
+  offset += dir * steepness * sin(a) / k;
+}
+
+void main() {
+  vec2 p = uv;
+  vec2 slope = vec2(0.);
+  vec2 offset = vec2(0.);
+  swell(p, vec2(1., .36), 15., .115, .6, slope, offset);
+  swell(p, vec2(-.36, 1.), 24., .08, 2.8, slope, offset);
+  swell(p, vec2(.78, .62), 38., .06, 5.4, slope, offset);
+  p += offset * 1.6;
+  swell(p, vec2(.18, .9), 65., .055, 1.7, slope, offset);
+  swell(p, vec2(1., -.45), 103., .046, 3.2, slope, offset);
+  p += offset;
+  swell(p, vec2(.35, .8), 188., .039, .1, slope, offset);
+  swell(p, vec2(-.8, .7), 261., .034, 3.9, slope, offset);
+  swell(p, vec2(.92, .65), 393., .028, 4.8, slope, offset);
+
+  swell(p, vec2(.3, .95), 556., .026, 2.8, slope, offset);
+  swell(p, vec2(-.7, .5), 720., .021, .7, slope, offset);
+  vec2 flow = uv * .92 + .04 + offset * 1.5 + slope * .013;
+  vec3 water = texture(ocean, flow).rgb;
+  vec2 detail = texture(ocean, flow.yx * 1.83 + vec2(.009, -.014) * time).gb;
+  vec2 ripples = (detail - vec2(.32, .38)) * .29;
+  vec3 normal = normalize(vec3(slope + ripples, 1.));
+  vec3 light = normalize(vec3(-.52, -.40, 1.));
+  float sun = max(dot(normal, normalize(light + vec3(0., 0., 1.))), 0.);
+  float glint = .22 * pow(sun, 80.) + .59 * pow(sun, 780.);
+  float depth = smoothstep(0., 1.3, length(uv - vec2(.08,.05)));
+  vec3 sea = mix(vec3(.025,.36,.42), vec3(.01,.09,.21), depth);
+  sea += water * vec3(.22,.51,.56) * (.73 + .38 * dot(normal, light));
+  sea += vec3(.66,.92,1.) * (glint * (1. - .65 * depth) + .15 * (detail.x - .32));
+  color = vec4(sea, 1.);
+}

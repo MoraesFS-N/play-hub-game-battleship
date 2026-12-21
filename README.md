@@ -20,4 +20,4 @@ O painel usa a projeção da API. Se chegarem vários disparos juntos, o aviso r
 
 O ingresso com `playerId` igual a `practice` seleciona o treino clássico. O jogador pode sortear uma formação antes de confirmar. Após um erro, o cliente aguarda dois segundos e solicita a jogada do computador. Somente a API escolhe o alvo. Sair retorna ao catálogo e abrir outro treino substitui o anterior.
 
-As ondas e a espuma usam vetores originais. A flutuação e a linha de água acompanham a orientação do navio e não alteram as coordenadas. Os efeitos de impacto são decorativos, não interceptam cliques e respeitam a preferência de movimento reduzido.
+A água usa a textura fornecida com ondulações e reflexos calculados em WebGL 2. Sem WebGL, uma animação CSS move a textura. A espuma junto ao casco usa um vetor original. A flutuação e a linha de água acompanham a orientação do navio e não alteram as coordenadas. Os efeitos de impacto são decorativos, não interceptam cliques e respeitam a preferência de movimento reduzido.

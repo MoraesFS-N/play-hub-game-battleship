@@ -6,6 +6,7 @@ import submarine from './assets/ships/05-submarino.svg';
 import destroyer from './assets/ships/02-destroyer.svg';
 import hovercraft from './assets/ships/04-hovercraft.svg';
 import './style.css';
+import { createSea } from './sea';
 import { impact, motionPhase } from './effects';
 
 import { coordinate, damage, report, type Shot } from './tactical';
@@ -34,6 +35,7 @@ let connectionError = '';
 const app = document.querySelector<HTMLElement>('#app');
 if (!app) throw new Error('Elemento principal ausente');
 const root: HTMLElement = app;
+const sea = createSea();
 let match: Match | null = null;
 let matchId = '',
   ticket = '';
@@ -217,7 +219,7 @@ function board(
   wrapper.className = 'panel';
   const grid = document.createElement('div');
   grid.className = 'board';
-  grid.style.setProperty('--ocean-delay', `${-(performance.now() % 32000)}ms`);
+  grid.append(sea);
   grid.style.gridTemplateColumns = `var(--axis) repeat(${size},minmax(0,1fr))`;
   grid.setAttribute('role', 'group');
   grid.setAttribute('aria-label', 'Oceano compartilhado');
