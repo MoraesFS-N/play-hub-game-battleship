@@ -1,3 +1,4 @@
+import { customize, standard, flags, paints, type Livery } from './livery';
 import { impactDelay, lighting } from './atmosphere';
 import { controls } from './camera';
 import { soundControl, weatherSound } from './sound';
@@ -28,6 +29,15 @@ function showConnection(connected: boolean) {
 
 type RevealedShip = { ship: Ship; modelIndex: number };
 type Match = {
+  options?: {
+    scene: string;
+    turnSeconds: number;
+    remainingMs: number | null;
+    roundId: string;
+    rematch: 'NONE' | 'SENT' | 'RECEIVED';
+    livery: Livery;
+    opponentLivery: Livery;
+  };
   id: string;
   revision: number;
   rules: { boardSize: number; fleet: number[]; rulesVersion?: number };
@@ -136,6 +146,50 @@ async function request<T = Match>(path: string, body?: unknown): Promise<T> {
   if (!response.ok) throw new Error('Não foi possível concluir a jogada. Tente novamente.');
   return (await response.json()) as T;
 }
+let colors = standard;
+let deadline = 0;
+let clockTimer: number | undefined;
+function receive(next: Match) {
+  if (!match || next.options?.roundId !== match.options?.roundId) {
+    ships = [];
+    lastImpact = undefined;
+    newShot = undefined;
+    popupElement?.remove();
+    colors = next.options?.livery ?? standard;
+  }
+  if (next.state.fleet.length && next.options) colors = next.options.livery;
+  deadline = performance.now() + (next.options?.remainingMs ?? 0);
+  match = next;
+}
+function countdown(status: HTMLElement) {
+  const timer = document.createElement('b');
+  timer.className = 'turn-clock';
+  timer.setAttribute('role', 'timer');
+  status.append(timer);
+  function tick() {
+    const left = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+    timer.textContent = left ? left + ' s' : 'Tempo esgotado';
+    timer.classList.toggle('urgent', left <= 5);
+    clockTimer = window.setTimeout(tick, left ? 200 : 1200);
+    if (!left && !document.hidden) void refresh();
+  }
+  tick();
+}
+async function vote(cancel: boolean) {
+  if (!match || busy) return;
+  busy = true;
+  message = '';
+  render();
+  try {
+    receive(await request('/rematch', { expectedRevision: match.revision, cancel }));
+  } catch {
+    message = 'Não foi possível confirmar a revanche. Atualizando a sala…';
+  } finally {
+    busy = false;
+    render();
+    if (message) void refresh();
+  }
+}
 async function refresh(): Promise<void> {
   if (!ticket || busy || refreshing) return;
   refreshing = true;
@@ -152,6 +206,8 @@ async function refresh(): Promise<void> {
     const recovered = !!connectionError;
     connectionError = '';
     if (match && updated.id === match.id && updated.revision <= match.revision) {
+      if (updated.revision === match.revision && updated.options?.remainingMs != null)
+        deadline = performance.now() + updated.options.remainingMs;
       if (recovered) render();
       return;
     }
@@ -168,7 +224,14 @@ async function refresh(): Promise<void> {
         showShotResult(latest, updated, true);
       }
     }
-    match = updated;
+    if (
+      previous?.state.phase === 'IN_PROGRESS' &&
+      updated.state.phase === 'IN_PROGRESS' &&
+      updated.state.outgoing.length === previous.state.outgoing.length &&
+      updated.state.incoming.length === previous.state.incoming.length
+    )
+      message = 'Tempo esgotado. Turno atualizado.';
+    receive(updated);
     render();
   } catch (e) {
     const error =
@@ -199,28 +262,34 @@ async function command(type: 'PLACE_FLEET' | 'FIRE', value: Ship[] | Cell): Prom
       expectedRevision: match!.revision,
       type,
       fleet: type === 'PLACE_FLEET' ? value : null,
+      livery: type === 'PLACE_FLEET' && !practice ? colors : null,
       target: type === 'FIRE' ? value : null,
     });
     try {
-      match = await request<Match>('/commands', payload());
+      receive(await request<Match>('/commands', payload()));
     } catch (e) {
       if (!(e instanceof RevisionConflict)) throw e;
-      match = await request<Match>('');
+      const round = match.options?.roundId;
+      receive(await request<Match>(''));
+      if (round !== match.options?.roundId || (type === 'FIRE' && match.options?.turnSeconds)) throw e;
       const valid =
         type === 'PLACE_FLEET'
           ? match.state.phase === 'SETUP' && !match.state.fleet.length
           : match.state.phase === 'IN_PROGRESS' &&
             match.state.yourTurn &&
-            ![...match.state.outgoing, ...((match.rules.rulesVersion ?? 0) >= 2 ? match.state.incoming : [])].some(
-              (s) => s.cell.row === (value as Cell).row && s.cell.column === (value as Cell).column,
-            );
+            ![
+              ...match.state.outgoing,
+              ...((match.rules.rulesVersion ?? 0) >= 2 ? match.state.incoming : []),
+            ].some((s) => s.cell.row === (value as Cell).row && s.cell.column === (value as Cell).column);
       if (!valid) throw e;
-      match = await request<Match>('/commands', payload());
+      receive(await request<Match>('/commands', payload()));
     }
     committed = true;
     if (type === 'FIRE') {
       const cell = value as Cell;
-      const outcome = match.state.outgoing.find((s) => s.cell.row === cell.row && s.cell.column === cell.column);
+      const outcome = match.state.outgoing.find(
+        (s) => s.cell.row === cell.row && s.cell.column === cell.column,
+      );
       newShot = outcome;
       if (outcome) showShotResult([outcome], match, false);
     }
@@ -274,7 +343,9 @@ function board(
     grid.append(label);
   }
   const aim = (cell?: Cell) => {
-    grid.querySelectorAll('.aim,.valid,.invalid').forEach((el) => el.classList.remove('aim', 'valid', 'invalid'));
+    grid
+      .querySelectorAll('.aim,.valid,.invalid')
+      .forEach((el) => el.classList.remove('aim', 'valid', 'invalid'));
     const readout = root.querySelector<HTMLElement>('.coordinate')!;
     const warning = root.querySelector<HTMLElement>('.warning')!;
     readout.textContent = cell ? coordinate(cell) : '––';
@@ -329,7 +400,8 @@ function board(
       button.disabled = !clickable || !!ownShot || (sharedShots && !!enemyShot) || busy;
       buttons.push(button);
       if (!button.disabled) {
-        for (const event of ['pointerenter', 'focus']) button.addEventListener(event, () => aim({ row, column }));
+        for (const event of ['pointerenter', 'focus'])
+          button.addEventListener(event, () => aim({ row, column }));
         for (const event of ['pointerleave', 'blur']) button.addEventListener(event, () => aim());
       }
       button.addEventListener('click', () => click(row, column));
@@ -398,14 +470,29 @@ function board(
     const damageMap = damage(ship, incoming, outgoing, sharedShots);
     if (revealed || (match?.state.fleet.length && damageMap.every(Boolean))) {
       vessel.classList.add('wreck');
-      if (newShot?.result === 'SUNK' && shipCells(ship).some((c) => coordinate(c) === coordinate(newShot!.cell))) {
+      if (
+        newShot?.result === 'SUNK' &&
+        shipCells(ship).some((c) => coordinate(c) === coordinate(newShot!.cell))
+      ) {
         overlay.classList.add('sinking');
       }
     }
     motionPhase(vessel, 3450 + modelIndex * 320, modelIndex * 1190);
+    const livery = revealed ? (match?.options?.opponentLivery ?? standard) : colors;
     image.className = 'profile';
+    const pennant = document.createElement('i');
+    pennant.className = 'pennant';
+    pennant.style.background = flags[livery.flag][1];
+    if (livery.paint !== 'steel') {
+      const tint = document.createElement('i');
+      tint.className = 'tint';
+      tint.style.background = paints[livery.paint][1];
+      tint.style.maskImage = 'url(' + image.src + ')';
+      vessel.append(tint);
+    }
     const model = modelIndex % models.length;
     visible.push({
+      livery,
       ship,
       model,
       damage: damageMap,
@@ -450,13 +537,13 @@ function board(
     const picture = document.createElement('picture');
     const compact = document.createElement('source');
     compact.media = '(max-width: 600px)';
-    compact.srcset = deck(model, ship.length, ship.horizontal, true);
+    compact.srcset = deck(model, ship.length, ship.horizontal, true, livery);
     const perspective = new Image();
     perspective.alt = '';
     perspective.draggable = false;
-    perspective.src = deck(model, ship.length, ship.horizontal, false);
+    perspective.src = deck(model, ship.length, ship.horizontal, false, livery);
     picture.append(compact, perspective);
-    vessel.append(image, picture);
+    vessel.append(image, picture, pennant);
     overlay.setAttribute('aria-hidden', 'true');
     overlay.append(vessel);
     grid.append(overlay);
@@ -517,6 +604,7 @@ function board(
   return wrapper;
 }
 function render(): void {
+  window.clearTimeout(clockTimer);
   root.innerHTML = `<section class="shell">
     <header><h1>Batalha Naval</h1><span class="mode"></span>
       <select aria-label="Cenário do mar" class="scene">
@@ -528,7 +616,8 @@ function render(): void {
     <div class="layout"></div></section>`;
   const picker = root.querySelector<HTMLSelectElement>('.scene')!;
   picker.after(soundControl());
-  picker.value = scene;
+  picker.disabled = !practice;
+  picker.value = practice ? scene : (match?.options?.scene ?? 'day');
   if (!picker.value) picker.value = 'day';
   document.body.dataset.scene = picker.value;
   updateLighting();
@@ -601,7 +690,9 @@ function render(): void {
   else if (state.yourTurn)
     setStatus(
       'Sua vez',
-      rules.rulesVersion === 3 ? 'Escolha o alvo. Se acertar, atire de novo!' : 'Escolha uma casa para disparar.',
+      rules.rulesVersion === 3
+        ? 'Escolha o alvo. Se acertar, atire de novo!'
+        : 'Escolha uma casa para disparar.',
     );
   else if (practice) setStatus('Vez do computador', 'Preparando o próximo disparo…', 'waiting');
   else setStatus('Vez do adversário', 'Aguarde para disparar.', 'waiting');
@@ -639,7 +730,21 @@ function render(): void {
     status.append(label);
     showConnection(live);
   }
-  if (finished) stopLive?.();
+  if (!setup && !finished && current.options?.remainingMs != null) countdown(status);
+  if (finished && !practice && current.options) {
+    const pending = current.options.rematch;
+    function action(label: string, cancel: boolean) {
+      const button = document.createElement('button');
+      button.textContent = label;
+      button.disabled = busy;
+      button.onclick = () => void vote(cancel);
+      status.append(button);
+    }
+    if (pending === 'SENT') status.querySelector('span')!.textContent = 'Aguardando o adversário aceitar…';
+    if (pending === 'RECEIVED') status.querySelector('span')!.textContent = 'O adversário pediu revanche.';
+    if (pending !== 'SENT') action(pending === 'NONE' ? 'Pedir revanche' : 'Aceitar revanche', false);
+    if (pending !== 'NONE') action(pending === 'SENT' ? 'Cancelar pedido' : 'Recusar', true);
+  }
   map.classList.add('map');
   layout.append(map);
 
@@ -651,7 +756,13 @@ function render(): void {
     if (own[i] && remaining) afloat++;
     const item = document.createElement('li');
     item.className = !remaining ? 'lost' : own[i] ? 'placed' : i === next ? 'current' : 'pending';
-    const summary = setup ? (own[i] ? '✓' : String(length)) : remaining ? `${remaining}/${length}` : 'Afundado';
+    const summary = setup
+      ? own[i]
+        ? '✓'
+        : String(length)
+      : remaining
+        ? `${remaining}/${length}`
+        : 'Afundado';
     item.innerHTML = `<img src="${models[i % models.length]}" alt=""><div>${shipName(i)} <small>${summary}</small></div><div class="segments" aria-hidden="true"></div>`;
     for (let j = 0; j < length; j++) {
       const segment = document.createElement('i');
@@ -663,6 +774,13 @@ function render(): void {
   layout.querySelector('h2 span')!.textContent = `${afloat}/${fleet.length}`;
   const details = layout.querySelector<HTMLElement>('.details')!;
   if (placing) {
+    if (!busy)
+      layout.querySelector('.roster')!.append(
+        customize(colors, (value) => {
+          colors = value;
+          render();
+        }),
+      );
     const add = (text: string, disabled: boolean, fn: () => void, primary = false) => {
       const b = document.createElement('button');
       b.type = 'button';

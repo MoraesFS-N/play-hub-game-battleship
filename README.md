@@ -53,3 +53,9 @@ O oceano, a chuva, a névoa e a iluminação ocupam todo o painel central. A pro
 O cenário **Ciclo dia e noite** alterna a iluminação em três minutos. O farol e os rochedos aparecem nos cantos livres da vista inclinada. O jogo oculta esses elementos ao ampliar ou girar para um ângulo sem espaço suficiente. As gaivotas se recolhem durante a tempestade.
 
 Na vista 3D, os canhões de uma embarcação própria disponível giram e recuam. A câmera mantém o enquadramento escolhido durante os disparos. Impactos e pingos de chuva perturbam a superfície com WebGL 2. Marcas de desgaste, danos e fragmentos são decorativos. Os efeitos usam somente a projeção autorizada. O X vermelho marca acertos e o cinza indica água. Os cantos dourados indicam o último disparo observado individualmente. Passe o cursor na casa para consultar o resultado.
+
+### Sala e frota
+
+No multiplayer o cenário é fixo. A escolha de pintura e bandeira durante a preparação vale para a frota inteira e é salva ao confirmar. O treino permite experimentar cenários e cores sem salvar na conta.
+
+O relógio usa remainingMs do servidor. Ao zerar, o jogo busca a revisão atual e evita repetir um tiro antigo em partidas cronometradas. A conexão permanece ativa após o resultado para solicitar, aceitar, cancelar ou recusar revanche. A troca de roundId limpa a formação e os marcadores.

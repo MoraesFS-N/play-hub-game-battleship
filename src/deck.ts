@@ -1,3 +1,4 @@
+import { paints, flags, standard } from './livery';
 // Local coordinates run from stern to bow, with 100 units per cell.
 // Invert the water plane's linear transform so masts rise vertically on screen.
 export function elevation(horizontal: boolean, compact: boolean) {
@@ -11,8 +12,15 @@ export function elevation(horizontal: boolean, compact: boolean) {
 type Point = [number, number];
 const cache = new Map<string, string>();
 
-export function deck(model: number, length: number, horizontal: boolean, compact: boolean) {
-  const key = [model, length, horizontal, compact].join('/');
+export function deck(
+  model: number,
+  length: number,
+  horizontal: boolean,
+  compact: boolean,
+  livery = standard,
+) {
+  const paint = livery.paint === 'steel' ? undefined : paints[livery.paint][1];
+  const key = [livery.paint, livery.flag, model, length, horizontal, compact].join('/');
   const saved = cache.get(key);
   if (saved) return saved;
   const [dx, dy] = elevation(horizontal, compact);
@@ -79,12 +87,12 @@ export function deck(model: number, length: number, horizontal: boolean, compact
   if (sub) {
     art += `<ellipse cx="${L / 2}" cy="${center}" rx="${L / 2 - 10}" ry="${beam * widthScale}" fill="#113447" stroke="#49c5ce" stroke-width="3"/>`;
     art += polygon(rect(42, 0, 14, 56), 0, '#224e61');
-    art += `<ellipse cx="${L * 0.52}" cy="${center - 4}" rx="${L * 0.41}" ry="${11 * widthScale}" fill="#567d91"/>`;
+    art += `<ellipse cx="${L * 0.52}" cy="${center - 4}" rx="${L * 0.41}" ry="${11 * widthScale}" fill="${paint ?? '#567d91'}"/>`;
     art += line([L * 0.25, -7], [L * 0.78, -7], 1, '#bce3e5', 3);
     art += polygon(hull, 0, '#00799466');
   } else {
     solid(hull, 0, 2, '#c55649', '#f57052', '#cf6049');
-    solid(hull, 2, level, carrier ? '#40566c' : '#668396', '#223d52');
+    solid(hull, 2, level, paint ?? (carrier ? '#40566c' : '#668396'), '#223d52');
   }
   if (carrier) {
     for (const y of [-18, 18]) art += line([22, y], [L - 18, y], level, '#f3f4df', 3);
@@ -122,11 +130,17 @@ export function deck(model: number, length: number, horizontal: boolean, compact
     y = carrier ? -7 : 0;
   const w = Math.min(L * 0.22, 62);
   solid(rect(x, y, w, sub ? 14 : 26), level, level + 7, '#b4ced5', '#365366');
-  solid(rect(x + 3, y, w * 0.7, sub ? 11 : 19), level + 7, level + 12, sub ? '#648598' : '#e0ecec', '#132c45');
+  solid(
+    rect(x + 3, y, w * 0.7, sub ? 11 : 19),
+    level + 7,
+    level + 12,
+    sub ? '#648598' : '#e0ecec',
+    '#132c45',
+  );
   const height = level + (carrier ? 17 : 22);
   const mast: Point = [x + 3, y];
   art += `<path d="M${project(mast, level + 12)} L${project(mast, height)}" stroke="#122a3b" stroke-width="4"/>`;
-  art += line([x - 4, y], [x + 10, y], height, '#f5b259', 4);
+  art += `<path d="M${project(mast, height)} h-22 l4,6 -4,6 h22Z" fill="${flags[livery.flag][1]}" stroke="#14283a"/>`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L} 100" preserveAspectRatio="none" stroke-linejoin="round">${art}</svg>`;
   const url = 'data:image/svg+xml,' + encodeURIComponent(svg);
   cache.set(key, url);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { elevation } from './deck';
+import { deck, elevation } from './deck';
 
 describe('mast projection', () => {
   for (const compact of [false, true]) {
@@ -13,4 +13,11 @@ describe('mast projection', () => {
       });
     }
   }
+});
+
+it('separates cached paint and flag for each fleet', () => {
+  const custom = deck(0, 5, true, false, { paint: 'jade', flag: 'gold' });
+  expect(decodeURIComponent(custom)).toContain('#24ac8b');
+  expect(decodeURIComponent(custom)).toContain('#ffcf35');
+  expect(deck(0, 5, true, false)).not.toBe(custom);
 });

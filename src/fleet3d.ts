@@ -1,3 +1,4 @@
+import { paints, flags, type Livery } from './livery';
 import { gunAngle, salvo, impactDelay, launchDelay, lighting } from './atmosphere';
 import * as T from 'three';
 import { cameraPlane } from './camera';
@@ -5,6 +6,7 @@ import type { Ship } from './placement';
 
 export type VisibleShip = {
   ship: Ship;
+  livery: Livery;
   model: number;
   damage: boolean[];
   sunk: boolean;
@@ -46,7 +48,10 @@ function weathered(color: number) {
   }
   return material;
 }
-function build({ ship, model }: VisibleShip) {
+function build({ ship, model, livery }: VisibleShip) {
+  const hullColor = parseInt(paints[livery.paint][1].slice(1), 16);
+  const banner = parseInt(flags[livery.flag][1].slice(1), 16);
+  const painted = livery.paint !== 'steel';
   const guns: { mount: T.Group; barrels: T.Group; rest: number }[] = [];
   const group = new T.Group();
   const L = ship.length,
@@ -54,7 +59,16 @@ function build({ ship, model }: VisibleShip) {
   const carrier = model === 0,
     sub = model === 2;
   const custom: T.BufferGeometry[] = [];
-  function box(x: number, y: number, z: number, w: number, h: number, d: number, color: number, parent = group) {
+  function box(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    color: number,
+    parent = group,
+  ) {
     const mesh = new T.Mesh(unit, paint(color));
     mesh.scale.set(w, h, d);
     mesh.position.set(x, y, z);
@@ -95,7 +109,7 @@ function build({ ship, model }: VisibleShip) {
     group.add(hull);
   }
   if (sub) {
-    const body = new T.Mesh(sphere, weathered(0x305069));
+    const body = new T.Mesh(sphere, weathered(painted ? hullColor : 0x305069));
     body.scale.set(L * 0.47, 0.18, 0.21);
     body.position.y = -0.03;
     body.castShadow = true;
@@ -104,8 +118,8 @@ function build({ ship, model }: VisibleShip) {
     box(-0.37 * L, 0.08, 0, 0.23, 0.15, 0.04, steel);
   } else {
     layer(-0.085, 0.135, 0.94, red);
-    layer(0.05, 0.115, 1, 0x3a5669);
-    layer(0.165, 0.035, 1, carrier ? 0x465867 : steel);
+    layer(0.05, 0.115, 1, painted ? hullColor : 0x3a5669);
+    layer(0.165, 0.035, 1, painted ? hullColor : carrier ? 0x465867 : steel);
   }
   const bridgeX = carrier ? 0.17 * L : -0.04 * L,
     bridgeZ = carrier ? -0.2 : 0;
@@ -141,7 +155,7 @@ function build({ ship, model }: VisibleShip) {
   box(bridgeX, h + 0.05, bridgeZ, 0.35, 0.03, 0.21, white);
   box(bridgeX, h + 0.16, bridgeZ, 0.032, 0.24, 0.032, dark);
   const radar = box(bridgeX, h + 0.28, bridgeZ, 0.24, 0.045, 0.04, white);
-  const flag = box(bridgeX - 0.085, h + 0.19, bridgeZ, 0.15, 0.085, 0.017, red);
+  const flag = box(bridgeX - 0.085, h + 0.19, bridgeZ, 0.24, 0.14, 0.025, banner);
   const lights = [0xff4721, 0x54ffb1].map((color, i) => {
     const lamp = box(bridgeX, h + 0.076, bridgeZ + (i ? -0.1 : 0.1), 0.058, 0.045, 0.04, color);
     lamp.material = new T.MeshStandardMaterial({ color, emissive: color });
@@ -303,7 +317,8 @@ export function renderer() {
         for (const { mount, barrels, rest } of o.guns) {
           const turn = gunAngle(info.ship.horizontal, tx, tz, mount.position.x, rest);
           const aim =
-            T.MathUtils.smoothstep(elapsed, 0, launchDelay) * (1 - T.MathUtils.smoothstep(elapsed, 650, 1450));
+            T.MathUtils.smoothstep(elapsed, 0, launchDelay) *
+            (1 - T.MathUtils.smoothstep(elapsed, 650, 1450));
           mount.rotation.y = rest + turn * aim;
           const recoil = Math.max(0, elapsed - launchDelay);
           barrels.position.x = -0.105 * Math.sin(Math.min(1, recoil / 245) * Math.PI);
@@ -374,7 +389,16 @@ export function renderer() {
     const keep = new Set<string>();
     for (const info of ships) {
       const { ship: s, model, revealed } = info;
-      const key = [revealed, model, s.start.column, s.start.row, s.horizontal, s.length].join('/');
+      const key = [
+        info.livery.paint,
+        info.livery.flag,
+        revealed,
+        model,
+        s.start.column,
+        s.start.row,
+        s.horizontal,
+        s.length,
+      ].join('/');
       keep.add(key);
       let entry = fleet.get(key);
       if (!entry) {
