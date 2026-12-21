@@ -52,8 +52,7 @@ export function createSea(): HTMLElement {
     gl.generateMipmap(gl.TEXTURE_2D);
     layer.append(canvas);
     let frame = 0,
-      previous = 0,
-      elapsed = 0;
+      previous = 0;
     let visible = false;
     const draw = (now: number) => {
       if (!previous || now - previous >= 1000 / 30 - 1) {
@@ -62,9 +61,8 @@ export function createSea(): HTMLElement {
           canvas.width = canvas.height = size;
           gl.viewport(0, 0, size, size);
         }
-        if (previous) elapsed += Math.min(100, now - previous);
         previous = now;
-        gl.uniform1f(clock, elapsed / 1000);
+        gl.uniform1f(clock, now / 1000);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
       frame = requestAnimationFrame(draw);

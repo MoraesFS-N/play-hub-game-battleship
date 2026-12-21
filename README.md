@@ -37,3 +37,11 @@ Use **Inclinada** ou **De cima** durante a preparação ou o combate. A escolha 
 Na vista inclinada, os cinco modelos vetoriais de `src/deck.ts` projetam casco, convés e estruturas sobre a grade. A altura compensa a transformação do tabuleiro em cada orientação e tamanho de tela. A vista de cima e o painel de frota mantêm as ilustrações originais.
 
 O mapa aproveita as margens disponíveis no portal. A largura dos cascos na vista inclinada aumenta dentro da faixa de cada navio, preservando o comprimento em casas.
+
+## Câmera, frota 3D e som
+
+Na vista inclinada, abra **Câmera** para girar o mapa, alterar a inclinação ou aproximar até 165%. Com zoom, use a rolagem, o toque ou arraste com o botão central do mouse. **Restaurar** recupera o enquadramento inicial. A vista de cima mantém as ilustrações. Os ajustes de câmera duram até sair do jogo.
+
+O jogo carrega o módulo Three.js separadamente. A frota procedural usa a mesma projeção das casas e reage às ondas do mar. Reflexos, espuma, sombras, luzes e destroços são locais. Sem WebGL 2 a vista inclinada mantém os modelos vetoriais. A licença MIT do Three.js acompanha o build. A preferência de movimento reduzido desativa trajetórias animadas, oscilação, relâmpagos e partículas.
+
+O botão de som ativa o áudio sintetizado no navegador. O som começa desligado e pausa quando a aba fica oculta. O cliente mostra apenas navios próprios e destroços que o servidor já revelou. A origem de um disparo recebido é ilustrativa. A câmera e os efeitos não enviam comandos nem mudam a vez.

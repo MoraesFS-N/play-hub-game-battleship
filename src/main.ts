@@ -1,3 +1,6 @@
+import { controls } from './camera';
+import { soundControl, weatherSound } from './sound';
+import type { VisibleShip } from './fleet3d';
 import { isGameManifest, readBridgeMessage, sendBridgeMessage } from '@play-hub/game-sdk';
 import { randomFormation, canPlace, shipCells, type Ship, type Cell } from './placement';
 import carrier from './assets/ships/03-porta-avioes.svg';
@@ -48,6 +51,7 @@ const app = document.querySelector<HTMLElement>('#app');
 if (!app) throw new Error('Elemento principal ausente');
 const root: HTMLElement = app;
 const sea = createSea();
+const loadFleet = import('./fleet3d').then((module) => module.renderer()).catch(() => undefined);
 let match: Match | null = null;
 let matchId = '',
   ticket = '';
@@ -324,10 +328,24 @@ function board(
         mark.style.gridRow = String(row + 2);
         mark.setAttribute('aria-hidden', 'true');
         grid.append(mark);
-        if (newShot && newShot.cell.row === row && newShot.cell.column === column) impact(mark, newShot.result);
+        if (newShot && newShot.cell.row === row && newShot.cell.column === column)
+          impact(
+            mark,
+            newShot.result,
+            ownShot
+              ? ships.find(
+                  (s, i) =>
+                    i % models.length !== 0 &&
+                    i % models.length !== 2 &&
+                    !damage(s, incoming, outgoing, sharedShots).every(Boolean),
+                )
+              : undefined,
+            size,
+          );
       }
     }
 
+  const visible: VisibleShip[] = [];
   const displayed = [
     ...ships.map((ship, modelIndex) => ({ ship, modelIndex, revealed: false })),
     ...sunkOpponentShips.map(({ ship, modelIndex }) => ({ ship, modelIndex, revealed: true })),
@@ -359,6 +377,33 @@ function board(
     motionPhase(vessel, 3450 + modelIndex * 320, modelIndex * 1190);
     image.className = 'profile';
     const model = modelIndex % models.length;
+    visible.push({
+      ship,
+      model,
+      damage: damageMap,
+      revealed,
+      sunk: vessel.classList.contains('wreck'),
+      sinking: overlay.classList.contains('sinking'),
+    });
+    if (overlay.classList.contains('sinking')) {
+      const bubbles = document.createElement('span');
+      bubbles.className = 'bubbles';
+      bubbles.style.gridArea = overlay.style.gridArea;
+      bubbles.setAttribute('aria-hidden', 'true');
+      for (let i = 0; i < 18; i++) {
+        const bubble = document.createElement('i');
+        bubble.style.cssText =
+          'left:' +
+          Math.random() * 90 +
+          '%;top:' +
+          Math.random() * 90 +
+          '%;animation-delay:' +
+          (330 + Math.random() * 660) +
+          'ms';
+        bubbles.append(bubble);
+      }
+      grid.append(bubbles);
+    }
     const picture = document.createElement('picture');
     const compact = document.createElement('source');
     compact.media = '(max-width: 600px)';
@@ -375,13 +420,16 @@ function board(
     if (!revealed && damageMap.some(Boolean) && !damageMap.every(Boolean)) {
       const cell = shipCells(ship)[damageMap.indexOf(true)];
       const smoke = document.createElement('span');
-      smoke.className = 'smoke';
+      smoke.className = damageMap.filter(Boolean).length * 2 >= ship.length ? 'smoke severe' : 'smoke';
       smoke.setAttribute('aria-hidden', 'true');
       smoke.style.gridRow = String(cell.row + 2);
       smoke.style.gridColumn = String(cell.column + 2);
       smoke.innerHTML = '<i></i><i></i><i></i>';
       grid.append(smoke);
     }
+  });
+  void loadFleet.then((mount) => {
+    if (grid.isConnected) mount?.(grid, size, visible);
   });
   newShot = undefined;
   launchFrom = undefined;
@@ -413,7 +461,11 @@ function board(
       }
     };
   }
-  wrapper.append(views, viewport);
+  const { frame, panel } = controls(viewport, grid);
+  const toolbar = document.createElement('div');
+  toolbar.className = 'toolbar';
+  toolbar.append(views, panel);
+  wrapper.append(toolbar, frame);
   const legend = document.createElement('p');
   legend.className = 'hint legend';
   legend.innerHTML =
@@ -432,11 +484,13 @@ function render(): void {
     <p class="feedback" role="alert"></p>
     <div class="layout"></div></section>`;
   const picker = root.querySelector<HTMLSelectElement>('.scene')!;
+  picker.after(soundControl());
   picker.value = scene;
   if (!picker.value) picker.value = 'day';
   document.body.dataset.scene = picker.value;
   picker.onchange = () => {
     document.body.dataset.scene = scene = picker.value;
+    weatherSound();
     try {
       localStorage.setItem('naval-scene', scene);
     } catch {
