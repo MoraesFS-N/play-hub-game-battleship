@@ -6,7 +6,7 @@ export function motionPhase(element: HTMLElement, duration: number, offset: numb
   element.style.setProperty('--phase', -((performance.now() + offset) % duration) + 'ms');
 }
 
-const flight = 130;
+const flight = 160;
 
 export function impact(mark: HTMLElement, result: Shot['result']) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -27,7 +27,7 @@ export function impact(mark: HTMLElement, result: Shot['result']) {
   mark.after(burst);
 
   const strength = sunk ? 1.45 : 1;
-  const duration = sunk ? 720 : 520;
+  const duration = sunk ? 940 : 690;
   const particles = Array.from({ length: sunk ? 60 : 38 }, (_, i) => {
     const angle = (Math.PI * 2 * i) / (sunk ? 60 : 38) + Math.random() * 0.13;
     const speed = (85 + Math.random() * 165) * strength;

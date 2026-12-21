@@ -6,7 +6,7 @@ Jogo de estratégia naval para dois jogadores. A interface não contém regras a
 
 Clone o repositório com `git clone --recurse-submodules` e acesso ao repositório privado do SDK. Com Node.js 22.12 ou superior, execute `npm ci`, `npm test` e `npm run build`. O resultado é um build estático em `dist/` e inclui `game.json`. O SDK é um submódulo fixado; o Vite compila seus módulos necessários.
 
-O jogo é carregado pelo portal em um iframe na mesma origem. O handshake usa o SDK, checa origem e janela, e recebe um ingresso temporário vinculado à sessão e à partida. Após entrar, a interface consulta a API periodicamente; o servidor valida cada comando, assegura turnos e bloqueia jogadas simultâneas incompatíveis. Atualizar a página ou retornar à sala permite reabrir a partida. O modo PRO continua desabilitado por padrão na API.
+O jogo é carregado pelo portal em um iframe na mesma origem. O handshake usa o SDK, checa origem e janela, e recebe um ingresso temporário vinculado à sessão e à partida. O cliente recebe revisões por WebSocket e consulta o estado privado por REST. O servidor valida cada comando, assegura turnos e bloqueia jogadas simultâneas incompatíveis. Atualizar a página ou retornar à sala permite reabrir a partida. O modo PRO continua desabilitado por padrão na API.
 
 Uma saída da sala encerra a partida atual e os jogadores precisam se marcar prontos novamente. Assets licenciados estão documentados em `public/assets/README.md`.
 
@@ -21,3 +21,11 @@ O painel usa a projeção da API. Se chegarem vários disparos juntos, o aviso r
 O ingresso com `playerId` igual a `practice` seleciona o treino clássico. O jogador pode sortear uma formação antes de confirmar. Após um erro, o cliente aguarda dois segundos e solicita a jogada do computador. Somente a API escolhe o alvo. Sair retorna ao catálogo e abrir outro treino substitui o anterior.
 
 A água usa a textura fornecida com ondulações e reflexos calculados em WebGL 2. Sem WebGL, uma animação CSS move a textura. A espuma junto ao casco usa um vetor original. A flutuação e a linha de água acompanham a orientação do navio e não alteram as coordenadas. Os efeitos de impacto são decorativos, não interceptam cliques e respeitam a preferência de movimento reduzido.
+
+## Combate ao vivo
+
+O indicador Ao vivo confirma a conexão. Ao reconectar ou voltar à aba, o jogo busca uma projeção atualizada. A verificação periódica passa de 30 s para 2,5 s durante desconexões. Treinos dispensam o socket.
+
+Arraste o próximo navio da lista ou mova um já colocado pelo casco antes de confirmar. Soltar fora da grade ou sobre outra embarcação preserva a formação anterior. A seleção por clique ou teclado continua disponível.
+
+Dia, noite, tempestade e neblina são preferências visuais locais. Só o dono vê a fumaça dos navios danificados ainda em combate. O disparo e o impacto juntos duram cerca de 0,85 s na água e 1,1 s em um navio, sem atrasar a próxima ação.
