@@ -85,8 +85,10 @@ function showShotResult(shots: Shot[], game: Match, received: boolean): void {
     popupTimer = undefined;
   }, 2000);
 }
+let angled = true;
 let scene = 'day';
 try {
+  angled = localStorage.getItem('naval-view') !== 'top';
   scene = localStorage.getItem('naval-scene') || 'day';
 } catch {
   /* Storage can be disabled. */
@@ -251,7 +253,7 @@ function board(
     label.className = 'axis';
     label.style.gridColumn = String(column + 2);
     label.style.gridRow = '1';
-    label.textContent = String.fromCharCode(65 + column);
+    label.appendChild(document.createElement('b')).textContent = String.fromCharCode(65 + column);
     grid.append(label);
   }
   const aim = (cell?: Cell) => {
@@ -288,7 +290,7 @@ function board(
         label.className = 'axis';
         label.style.gridColumn = '1';
         label.style.gridRow = String(row + 2);
-        label.textContent = String(row + 1);
+        label.appendChild(document.createElement('b')).textContent = String(row + 1);
         grid.append(label);
       }
       const key = `${row},${column}`,
@@ -371,7 +373,35 @@ function board(
   });
   newShot = undefined;
   launchFrom = undefined;
-  wrapper.append(grid);
+  const viewport = document.createElement('div');
+  viewport.className = 'ocean-view';
+  viewport.append(grid);
+  const views = document.createElement('div');
+  views.className = 'views';
+  views.setAttribute('role', 'group');
+  views.setAttribute('aria-label', 'Vista do tabuleiro');
+  views.innerHTML = `
+    <button type="button"><svg viewBox="0 0 24 20" aria-hidden="true"><path d="M1 8 16 2 23 12 8 18Z M5 13 20 7 M9 5 16 15"/></svg>Inclinada</button>
+    <button type="button"><svg viewBox="0 0 24 20" aria-hidden="true"><path d="M4 2H20V18H4Z M12 2V18 M4 10H20"/></svg>De cima</button>`;
+  const [tilt, top] = Array.from(views.querySelectorAll('button'));
+  function setView(value: boolean) {
+    angled = value;
+    document.body.classList.toggle('angled', angled);
+    tilt.setAttribute('aria-pressed', String(angled));
+    top.setAttribute('aria-pressed', String(!angled));
+  }
+  setView(angled);
+  for (const button of [tilt, top]) {
+    button.onclick = () => {
+      setView(button === tilt);
+      try {
+        localStorage.setItem('naval-view', angled ? 'angled' : 'top');
+      } catch {
+        /* Session-only preference. */
+      }
+    };
+  }
+  wrapper.append(views, viewport);
   const legend = document.createElement('p');
   legend.className = 'hint legend';
   legend.innerHTML =

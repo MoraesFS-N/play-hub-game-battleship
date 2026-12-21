@@ -859,3 +859,93 @@ body[data-scene='storm'] .board:after {
     opacity: 0.6;
   }
 }
+
+.views {
+  display: flex;
+  width: fit-content;
+  margin: 0 auto 14px;
+  background: #031828;
+  border: 1px solid #28516a;
+  padding: 3px;
+  border-radius: 12px;
+}
+.views button {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 13px;
+  padding: 7px 11px;
+  background: transparent;
+  color: #acc9dd;
+  border-color: transparent;
+}
+.views svg {
+  width: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+.views button[aria-pressed='true'] {
+  background: #104747;
+  border-color: #2d948a;
+  color: var(--mint);
+}
+.angled .shell {
+  max-width: 1440px;
+}
+@media (min-width: 851px) {
+  .angled .layout {
+    grid-template-columns: minmax(184px, 1fr) minmax(0, 3.6fr) minmax(184px, 1fr);
+  }
+}
+.angled .map {
+  background: radial-gradient(ellipse at 50% 57%, #0f5877, #081f33 65%, #061726);
+  padding: 14px;
+}
+.angled .ocean-view {
+  position: relative;
+  aspect-ratio: 100 / 72;
+  margin-bottom: 20px;
+}
+/* Project the grid as a single plane. Both column vectors span one viewport width together. */
+.angled .board {
+  position: absolute;
+  width: 100%;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  transform: translateY(24%) matrix(0.66, -0.24, 0.34, 0.48, 0, 0);
+  border-radius: 5px;
+  box-shadow:
+    0 0 0 2px #81e1ff,
+    0 5px 0 2px #14668e,
+    0 10px 0 2px #073756,
+    0 24px 38px #001121bb;
+  --axis: clamp(24px, 2.6vw, 34px);
+}
+.angled .cell {
+  border-radius: 2px;
+  border-color: #92dcff80;
+}
+.angled .axis b {
+  transform: matrix(1.08, 0.54, -0.76, 1.49, 0, 0);
+}
+.angled .ship-overlay img {
+  filter: brightness(1.75) drop-shadow(0 3px 2px #001523);
+}
+@media (max-width: 600px) {
+  .angled .map {
+    padding: 9px;
+  }
+  .angled .ocean-view {
+    aspect-ratio: 100/86;
+    margin-bottom: 16px;
+  }
+  .angled .board {
+    transform: translateY(18%) matrix(0.8, -0.18, 0.2, 0.68, 0, 0);
+    --axis: 20px;
+  }
+  .angled .axis b {
+    transform: matrix(1.05, 0.28, -0.31, 1.24, 0, 0);
+  }
+}

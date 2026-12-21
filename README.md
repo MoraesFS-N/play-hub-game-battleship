@@ -29,3 +29,7 @@ O indicador Ao vivo confirma a conexão. Ao reconectar ou voltar à aba, o jogo 
 Arraste o próximo navio da lista ou mova um já colocado pelo casco antes de confirmar. Soltar fora da grade ou sobre outra embarcação preserva a formação anterior. A seleção por clique ou teclado continua disponível.
 
 Dia, noite, tempestade e neblina são preferências visuais locais. Só o dono vê a fumaça dos navios danificados ainda em combate. O disparo e o impacto juntos duram cerca de 0,85 s na água e 1,1 s em um navio, sem atrasar a próxima ação.
+
+## Vista do tabuleiro
+
+Use **Inclinada** ou **De cima** durante a preparação ou o combate. A escolha fica salva neste navegador. A projeção visual aplica a mesma transformação à água, às casas, às frotas e aos efeitos. As coordenadas e os comandos enviados à API são os mesmos nas duas vistas. Em telas pequenas a inclinação diminui para facilitar o toque.
