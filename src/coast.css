@@ -1,0 +1,186 @@
+.coast {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+  z-index: -1;
+  filter: brightness(var(--coast-light, 1));
+}
+.headland,
+.skerries {
+  position: absolute;
+  width: 20%;
+  background: center/contain no-repeat;
+  filter: drop-shadow(2px 4px 3px #00162477);
+}
+.headland {
+  top: 0;
+  left: 2%;
+  aspect-ratio: 4/3;
+  background-image: url('./assets/headland.svg');
+}
+.headland i {
+  position: absolute;
+  left: 51.5%;
+  top: 15%;
+  width: 83%;
+  height: 24%;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, #fff5c8d9, #ffdf8e73 40%, transparent 98%);
+  mask-image: linear-gradient(transparent, black 40% 60%, transparent);
+  clip-path: polygon(0 44%, 100% 0, 100% 100%, 0 56%);
+  animation: sweep 9s var(--sweep-phase) ease-in-out infinite alternate;
+}
+@keyframes sweep {
+  from {
+    transform: translateY(-50%) rotate(-12deg);
+  }
+  to {
+    transform: translateY(-50%) rotate(35deg);
+  }
+}
+.skerries {
+  right: 1%;
+  bottom: 0;
+  width: 19%;
+  aspect-ratio: 1.8;
+  background-image: url('./assets/skerries.svg');
+}
+.gull {
+  position: absolute;
+  width: 4%;
+  height: 3%;
+  animation: soar 34s linear var(--offset) infinite;
+  filter: drop-shadow(1px 5px 2px #001425);
+}
+.gull:before,
+.gull:after {
+  content: '';
+  position: absolute;
+  top: 42%;
+  width: 53%;
+  height: 62%;
+  background: linear-gradient(90deg, #183347 15%, #fff 32%);
+  clip-path: polygon(0 70%, 27% 14%, 57% 0, 100% 50%, 100% 94%, 54% 28%, 27% 36%);
+  transform-origin: right center;
+  animation: flap var(--flap) ease-in-out infinite alternate;
+}
+.gull:after {
+  right: 0;
+  left: auto;
+  transform-origin: left center;
+  scale: -1 1;
+  translate: 100%;
+}
+@keyframes soar {
+  0% {
+    left: -8%;
+    transform: rotate(8deg);
+  }
+  45% {
+    transform: translateY(-140%) rotate(-10deg);
+  }
+  100% {
+    left: 108%;
+    transform: rotate(18deg);
+  }
+}
+@keyframes flap {
+  to {
+    transform: rotate(25deg) scaleY(0.65);
+  }
+}
+body:not(.angled) .coast,
+.map:has(.magnified) .coast,
+.map:has(.rotated) .coast {
+  display: none;
+}
+body[data-scene='storm'] .gull {
+  display: none;
+}
+body[data-scene='night'] .coast {
+  filter: brightness(0.68) saturate(0.85);
+}
+body[data-scene='cycle'] .sea {
+  filter: brightness(var(--brightness)) hue-rotate(var(--hue));
+}
+@media (max-width: 600px) {
+  .headland {
+    width: 19%;
+    left: 1%;
+  }
+  .skerries {
+    width: 16%;
+  }
+  .gull {
+    width: 5%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gull {
+    display: none;
+  }
+}
+.flotsam {
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+}
+.flotsam.surfacing {
+  animation: surface 0.7s calc(var(--strike) + 0.36s) backwards;
+}
+.flotsam i {
+  position: absolute;
+  width: clamp(5px, 1vw, 12px);
+  height: 4px;
+  border: 1px solid #30201b;
+  background: #ad7652;
+  box-shadow: 1px 2px 1px #001b2eaa;
+  animation: drift var(--period) var(--phase) ease-in-out infinite alternate;
+}
+.flotsam i:nth-child(even) {
+  background: #758188;
+  border-color: #223847;
+  rotate: 67deg;
+  height: 6px;
+}
+@keyframes drift {
+  from {
+    transform: translate(-2px, 1px) rotate(10deg);
+  }
+  to {
+    transform: translate(5px, -5px) rotate(-23deg);
+  }
+}
+@keyframes surface {
+  from {
+    opacity: 0;
+    transform: scale(0.65);
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.flotsam i:nth-child(3n) {
+  width: 8px;
+  height: 9px;
+  border-radius: 45%;
+  background: linear-gradient(#48332a 30%,#e39953 30% 56%,#663723 56%);
+  box-shadow: 2px 1px 3px #0008, -3px 2px 2px #a4ebff88;
+}
+.flotsam i::before {
+  content: "";
+  position: absolute;
+  inset: -4px -6px;
+  border-radius: 50%;
+  border-bottom: 1px solid #b9efff99;
+}
+.smoke.severe::before {
+  content: "";
+  position: absolute;
+  inset: 15%;
+  border-radius: 50%;
+  background: radial-gradient(#ffad47,#df4b0c77 32%,#210e09aa 50%,transparent 72%);
+  box-shadow: 0 0 9px #ff641933;
+}

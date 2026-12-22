@@ -9,7 +9,8 @@ export function enableDrag(
   drop: (index: number, ship: Ship | null) => void,
 ) {
   const cells = Array.from(layout.querySelectorAll<HTMLButtonElement>('.cell'));
-  const indexAt = (x: number, y: number) => cells.indexOf(document.elementFromPoint(x, y) as HTMLButtonElement);
+  const indexAt = (x: number, y: number) =>
+    cells.indexOf(document.elementFromPoint(x, y) as HTMLButtonElement);
   const handles = new Map<HTMLElement, { index: number; offset: number }>();
   for (const [i, ship] of ships.entries()) {
     shipCells(ship).forEach(({ row, column }, offset) =>

@@ -9,18 +9,20 @@ it('ignora avisos antigos, agrupa revisões e recupera a conexão', async () => 
   vi.stubGlobal('window', globalThis);
   vi.stubGlobal('document', new EventTarget());
   vi.stubGlobal('location', { hostname: 'localhost' });
-  let current: any;
+  class Socket {
+    onmessage!: (event: { data: string }) => void;
+    onclose!: () => void;
+    close() {
+      this.onclose();
+    }
+    send() {}
+  }
+  let current!: Socket;
   vi.stubGlobal(
     'WebSocket',
-    class {
-      constructor() {
-        current = this;
-      }
-      close() {
-        current.onclose();
-      }
-      send() {}
-    },
+    vi.fn(function () {
+      return (current = new Socket());
+    }),
   );
   let busy = false,
     revision = -1;

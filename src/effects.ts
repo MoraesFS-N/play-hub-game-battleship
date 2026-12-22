@@ -1,4 +1,4 @@
-import { fire, launchDelay, travel, impactDelay } from './atmosphere';
+import { panAt, fire, launchDelay, travel, impactDelay } from './atmosphere';
 import type { Cell, Ship } from './placement';
 import { fireSound } from './sound';
 import type { Shot } from './tactical';
@@ -44,6 +44,22 @@ function projectile(mark: HTMLElement, source: Ship | undefined, size: number) {
       return;
     }
     c!.clearRect(0, 0, canvas.width, canvas.height);
+    if (source && t < 0.42) {
+      c!.save();
+      c!.translate(a, b);
+      c!.rotate(Math.atan2(y - b - 4 * height, x - a));
+      c!.globalAlpha = 1 - t / 0.42;
+      c!.fillStyle = '#fff2a6';
+      c!.shadowColor = '#ff7024';
+      c!.shadowBlur = 18;
+      c!.beginPath();
+      c!.moveTo(-4, 0);
+      c!.lineTo(7, -6);
+      c!.lineTo(32, 0);
+      c!.lineTo(7, 6);
+      c!.fill();
+      c!.restore();
+    }
     c!.shadowBlur = 8;
     c!.shadowColor = '#ff9927';
     for (let i = 14; i >= 0; i--) {
@@ -66,7 +82,29 @@ export function impact(
   size: number,
   target: Cell,
 ) {
-  fireSound(result === 'MISS', result === 'SUNK', launchDelay / 1000, impactDelay / 1000);
+  // Wait for layout so stereo follows the projected camera, including rotations.
+  requestAnimationFrame(() => {
+    const map = mark.closest('.map');
+    if (!map || !mark.isConnected) return;
+    const box = map.getBoundingClientRect();
+    const position = (node: Element) => {
+      const rect = node.getBoundingClientRect();
+      return panAt(rect.x + rect.width / 2 - box.x, box.width);
+    };
+    const cells = map.querySelectorAll('.cell');
+    const start = source ? source.start.row * size + source.start.column : 0;
+    const origin = source
+      ? position(cells[start + (source.length - 1) * (source.horizontal ? 1 : size)])
+      : -0.76;
+    fireSound(
+      result === 'MISS',
+      result === 'SUNK',
+      launchDelay / 1000,
+      impactDelay / 1000,
+      origin,
+      position(mark),
+    );
+  });
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const start = performance.now();
   fire({ origin: source?.start, target, size, fired: start });
@@ -99,7 +137,14 @@ export function impact(
     };
   });
 
-  function glow(c: CanvasRenderingContext2D, x: number, y: number, radius: number, core: string, rim: string) {
+  function glow(
+    c: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    radius: number,
+    core: string,
+    rim: string,
+  ) {
     const paint = c.createRadialGradient(x, y, 0, x, y, radius);
     paint.addColorStop(0, core);
     paint.addColorStop(0.55, rim);

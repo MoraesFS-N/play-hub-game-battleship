@@ -15,5 +15,7 @@ it('distingue fogo amigo de um tiro recebido', () => {
   expect(report([first], [ship], false, false)).toBe('B1 · Acerto');
 });
 it('resume disparos recebidos juntos sem supor a ordem', () => {
-  expect(report([second, first], [ship], true, true)).toBe('2 disparos recebidos · Acertos: 2 · Navio afundado');
+  expect(report([second, first], [ship], true, true)).toBe(
+    '2 disparos recebidos · Acertos: 2 · Navio afundado',
+  );
 });

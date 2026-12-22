@@ -17,7 +17,8 @@ export function canPlace(ship: Ship, existing: Ship[], size: number): boolean {
   const cells = shipCells(ship);
   const used = new Set(existing.flatMap(shipCells).map((c) => `${c.row},${c.column}`));
   return cells.every(
-    (c) => c.row >= 0 && c.column >= 0 && c.row < size && c.column < size && !used.has(`${c.row},${c.column}`),
+    (c) =>
+      c.row >= 0 && c.column >= 0 && c.row < size && c.column < size && !used.has(`${c.row},${c.column}`),
   );
 }
 

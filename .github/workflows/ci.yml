@@ -1,0 +1,37 @@
+name: Game CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      has_sdk: ${{ secrets.SDK_READ_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: ${{ env.has_sdk == 'true' }}
+          token: ${{ secrets.SDK_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint && npm run format:check
+      - if: env.has_sdk == 'true'
+        run: npm ci --prefix sdk && npm run check --prefix sdk && npm test && npm run build
+      - if: env.has_sdk != 'true'
+        run: |
+          echo "::warning::Private SDK unavailable. Verify full build locally before merging."
+          npm test -- --exclude src/main.ts
+      - uses: actions/upload-artifact@v4
+        if: env.has_sdk == 'true'
+        with:
+          name: game-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error

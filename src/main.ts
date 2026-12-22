@@ -1,21 +1,16 @@
-import { customize, standard, flags, paints, type Livery } from './livery';
-import { impactDelay, lighting } from './atmosphere';
-import { controls } from './camera';
+import { addReport } from './report';
+import { board, models } from './board';
+import type { Match } from './match';
+import { gameClient, RevisionConflict } from './client';
+import { customize, standard } from './livery';
+import { lighting, resetEffects } from './atmosphere';
 import { soundControl, weatherSound } from './sound';
-import type { VisibleShip } from './fleet3d';
 import { isGameManifest, readBridgeMessage, sendBridgeMessage } from '@play-hub/game-sdk';
 import { randomFormation, canPlace, shipCells, type Ship, type Cell } from './placement';
-import carrier from './assets/ships/03-porta-avioes.svg';
-import frigate from './assets/ships/01-fragata.svg';
-import submarine from './assets/ships/05-submarino.svg';
-import destroyer from './assets/ships/02-destroyer.svg';
-import hovercraft from './assets/ships/04-hovercraft.svg';
 import './style.css';
-import { deck } from './deck';
 import { enableDrag } from './drag';
 import { followMatch, type SocketGrant } from './live';
-import { createSea } from './sea';
-import { impact, motionPhase } from './effects';
+import { motionPhase } from './effects';
 
 import { coordinate, damage, report, type Shot } from './tactical';
 
@@ -27,45 +22,15 @@ function showConnection(connected: boolean) {
   if (label) label.textContent = live ? '● Ao vivo' : '↻ Sincronizando';
 }
 
-type RevealedShip = { ship: Ship; modelIndex: number };
-type Match = {
-  options?: {
-    scene: string;
-    turnSeconds: number;
-    remainingMs: number | null;
-    roundId: string;
-    rematch: 'NONE' | 'SENT' | 'RECEIVED';
-    livery: Livery;
-    opponentLivery: Livery;
-  };
-  id: string;
-  revision: number;
-  rules: { boardSize: number; fleet: number[]; rulesVersion?: number };
-  state: {
-    phase: 'SETUP' | 'IN_PROGRESS' | 'FINISHED';
-    yourTurn: boolean;
-    winner: boolean;
-    fleet: Ship[];
-    outgoing: Shot[];
-    incoming: Shot[];
-    opponentReady: boolean;
-    sunkOpponentShips?: RevealedShip[];
-    draw?: boolean;
-  };
-};
-class RevisionConflict extends Error {}
-const models = [carrier, frigate, submarine, destroyer, hovercraft];
 const names = ['Porta-aviões', 'Encouraçado', 'Submarino', 'Cruzador', 'Destroier'];
 const shared = (game: Match) => (game.rules.rulesVersion ?? 0) >= 2;
 let connectionError = '';
 const app = document.querySelector<HTMLElement>('#app');
 if (!app) throw new Error('Elemento principal ausente');
 const root: HTMLElement = app;
-const sea = createSea();
-const loadFleet = import('./fleet3d').then((module) => module.renderer()).catch(() => undefined);
 let match: Match | null = null;
-let matchId = '',
-  ticket = '';
+let request: ReturnType<typeof gameClient>;
+let stopped = false;
 let ships: Ship[] = [];
 let horizontal = true,
   busy = false;
@@ -79,7 +44,7 @@ let practiceTimer: number | undefined;
 const botTurn = () => practice && match?.state.phase === 'IN_PROGRESS' && !match.state.yourTurn;
 
 function schedulePractice(): void {
-  if (!practice || !ticket) return;
+  if (!practice || stopped) return;
   window.clearTimeout(practiceTimer);
   if (connectionError || botTurn()) {
     practiceTimer = window.setTimeout(() => void refresh(), connectionError ? 3000 : 2000);
@@ -101,10 +66,9 @@ function showShotResult(shots: Shot[], game: Match, received: boolean): void {
     popupTimer = undefined;
   }, 2000);
 }
-let angled = true;
+
 let scene = 'day';
 try {
-  angled = localStorage.getItem('naval-view') !== 'top';
   scene = localStorage.getItem('naval-scene') || 'day';
 } catch {
   /* Storage can be disabled. */
@@ -121,37 +85,13 @@ function updateLighting() {
 window.setInterval(updateLighting, 1000);
 let launchFrom: number | undefined;
 
-async function request<T = Match>(path: string, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = { 'X-Game-Ticket': ticket };
-  if (body) {
-    const csrf = await fetch('/api/auth/csrf', { credentials: 'same-origin' });
-    if (!csrf.ok) throw new Error('Sua sessão expirou.');
-    const token = (await csrf.json()) as { headerName: string; token: string };
-    headers[token.headerName] = token.token;
-    headers['Content-Type'] = 'application/json';
-  }
-  const response = await fetch('/api/battleship/' + (practice ? 'practice/' : 'game/') + matchId + path, {
-    credentials: 'same-origin',
-    headers,
-    ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
-  });
-  if (response.status === 409) throw new RevisionConflict('A partida mudou. Atualizando o tabuleiro.');
-  if (response.status === 401 || response.status === 403) {
-    if (practice) {
-      ticket = '';
-      throw new Error('Treino expirado. Volte ao catálogo e inicie outro.');
-    }
-    throw new Error('Sua sessão ou ingresso expirou. Volte à sala e entre novamente.');
-  }
-  if (!response.ok) throw new Error('Não foi possível concluir a jogada. Tente novamente.');
-  return (await response.json()) as T;
-}
 let colors = standard;
 let deadline = 0;
 let clockTimer: number | undefined;
 function receive(next: Match) {
   if (!match || next.options?.roundId !== match.options?.roundId) {
     ships = [];
+    resetEffects();
     lastImpact = undefined;
     newShot = undefined;
     popupElement?.remove();
@@ -176,7 +116,7 @@ function countdown(status: HTMLElement) {
   tick();
 }
 async function vote(cancel: boolean) {
-  if (!match || busy) return;
+  if (!match || busy || stopped) return;
   busy = true;
   message = '';
   render();
@@ -191,7 +131,7 @@ async function vote(cancel: boolean) {
   }
 }
 async function refresh(): Promise<void> {
-  if (!ticket || busy || refreshing) return;
+  if (stopped || busy || refreshing) return;
   refreshing = true;
   try {
     const updated =
@@ -202,7 +142,7 @@ async function refresh(): Promise<void> {
             type: 'BOT_TURN',
           })
         : await request('');
-    if (busy) return;
+    if (busy || stopped) return;
     const recovered = !!connectionError;
     connectionError = '';
     if (match && updated.id === match.id && updated.revision <= match.revision) {
@@ -250,7 +190,7 @@ async function refresh(): Promise<void> {
   }
 }
 async function command(type: 'PLACE_FLEET' | 'FIRE', value: Ship[] | Cell): Promise<void> {
-  if (!match || busy) return;
+  if (!match || busy || stopped) return;
   let committed = false;
   busy = true;
   message = '';
@@ -294,7 +234,7 @@ async function command(type: 'PLACE_FLEET' | 'FIRE', value: Ship[] | Cell): Prom
       if (outcome) showShotResult([outcome], match, false);
     }
   } catch (e) {
-    if (practice && !ticket) connectionError = 'Treino expirado. Volte ao catálogo e inicie outro.';
+    if (practice && stopped) connectionError = 'Treino expirado. Volte ao catálogo e inicie outro.';
     message =
       e instanceof TypeError
         ? 'Falha de conexão. Confira o mapa antes de tentar novamente.'
@@ -304,308 +244,14 @@ async function command(type: 'PLACE_FLEET' | 'FIRE', value: Ship[] | Cell): Prom
   } finally {
     busy = false;
     render();
-    if (!committed) void refresh();
+    if (!committed && !stopped) void refresh();
     else schedulePractice();
   }
 }
-function board(
-  size: number,
-  ships: Ship[],
-  sunkOpponentShips: RevealedShip[],
-  occupied: Set<string>,
-  incoming: Shot[],
-  outgoing: Shot[],
-  sharedShots: boolean,
-  clickable: boolean,
-  click: (row: number, column: number) => void,
-): HTMLElement {
-  const wrapper = document.createElement('section');
-  wrapper.className = 'panel';
-  const grid = document.createElement('div');
-  grid.className = 'board';
-  wrapper.append(sea);
-  wrapper.style.setProperty('--strike', impactDelay + 'ms');
-  grid.style.gridTemplateColumns = `var(--axis) repeat(${size},minmax(0,1fr))`;
-  grid.setAttribute('role', 'group');
-  grid.setAttribute('aria-label', 'Oceano compartilhado');
-  grid.style.gridTemplateRows = `var(--axis) repeat(${size},minmax(0,1fr))`;
-  const corner = document.createElement('span');
-  corner.className = 'north';
-  corner.style.gridColumn = '1';
-  corner.style.gridRow = '1';
-  grid.append(corner);
-  for (let column = 0; column < size; column++) {
-    const label = document.createElement('span');
-    label.className = 'axis';
-    label.style.gridColumn = String(column + 2);
-    label.style.gridRow = '1';
-    label.appendChild(document.createElement('b')).textContent = String.fromCharCode(65 + column);
-    grid.append(label);
-  }
-  const aim = (cell?: Cell) => {
-    grid
-      .querySelectorAll('.aim,.valid,.invalid')
-      .forEach((el) => el.classList.remove('aim', 'valid', 'invalid'));
-    const readout = root.querySelector<HTMLElement>('.coordinate')!;
-    const warning = root.querySelector<HTMLElement>('.warning')!;
-    readout.textContent = cell ? coordinate(cell) : '––';
-    warning.textContent = '';
-    if (!cell) return;
-    const x = String(cell.column + 2),
-      y = String(cell.row + 2);
-    grid.querySelectorAll<HTMLElement>('.axis').forEach((el) => {
-      el.classList.toggle('aim', el.style.gridColumn === x || el.style.gridRow === y);
-    });
-    if (match?.state.phase === 'SETUP' && ships.length < match.rules.fleet.length) {
-      const candidate = { start: cell, horizontal, length: match.rules.fleet[ships.length] };
-      const fits = canPlace(candidate, ships, size);
-      if (!fits) warning.textContent = 'Posição inválida';
-      for (const c of shipCells(candidate)) {
-        if (c.column < size && c.row < size)
-          buttons[c.row * size + c.column].classList.add(fits ? 'valid' : 'invalid');
-      }
-    } else if (sharedShots && occupied.has(`${cell.row},${cell.column}`)) {
-      warning.textContent = 'Risco de fogo amigo';
-    }
-  };
-  if (newShot) lastImpact = coordinate(newShot.cell);
-  const buttons: HTMLButtonElement[] = [];
-  const resultName = (shot: Shot) =>
-    shot.result === 'MISS' ? 'água' : shot.result === 'SUNK' ? 'navio afundado' : 'acerto';
-  for (let row = 0; row < size; row++)
-    for (let column = 0; column < size; column++) {
-      if (column === 0) {
-        const label = document.createElement('span');
-        label.className = 'axis';
-        label.style.gridColumn = '1';
-        label.style.gridRow = String(row + 2);
-        label.appendChild(document.createElement('b')).textContent = String(row + 1);
-        grid.append(label);
-      }
-      const key = `${row},${column}`,
-        ownShot = outgoing.find((s) => s.cell.row === row && s.cell.column === column),
-        enemyShot = incoming.find((s) => s.cell.row === row && s.cell.column === column),
-        selected = occupied.has(key);
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = `cell${selected ? ' occupied' : ''}`;
-      button.style.gridColumn = String(column + 2);
-      button.style.gridRow = String(row + 2);
-      const shots = [ownShot, enemyShot].filter((shot): shot is Shot => !!shot);
-      const descriptions = [selected ? 'seu navio' : '', ...new Set(shots.map(resultName))].filter(Boolean);
-      button.setAttribute(
-        'aria-label',
-        `${String.fromCharCode(65 + column)}${row + 1}, ${descriptions.join(', ') || 'não atingida'}`,
-      );
-      button.disabled = !clickable || !!ownShot || (sharedShots && !!enemyShot) || busy;
-      buttons.push(button);
-      if (!button.disabled) {
-        for (const event of ['pointerenter', 'focus'])
-          button.addEventListener(event, () => aim({ row, column }));
-        for (const event of ['pointerleave', 'blur']) button.addEventListener(event, () => aim());
-      }
-      button.addEventListener('click', () => click(row, column));
-      grid.append(button);
-      if (shots.length) {
-        const mark = document.createElement('span');
-        mark.className = `shot-mark ${shots.some((shot) => shot.result !== 'MISS') ? 'hit' : 'miss'}`;
-        mark.style.gridColumn = String(column + 2);
-        mark.style.gridRow = String(row + 2);
-        mark.setAttribute('aria-hidden', 'true');
-        const latest = coordinate({ row, column }) === lastImpact;
-        if (latest) mark.classList.add('latest');
-        mark.innerHTML = `<svg viewBox="0 0 40 40" aria-hidden="true">
-          <path class="outline" d="M6 6L34 34M34 6L6 34"/>
-          <path class="ink" d="M6 6L34 34M34 6L6 34"/>
-          ${latest ? '<path class="corners" d="M2 11V2H11M29 2H38V11M38 29V38H29M11 38H2V29"/>' : ''}
-        </svg>`;
-        if (latest) button.setAttribute('aria-label', button.getAttribute('aria-label') + ', último disparo');
-        button.title = button.getAttribute('aria-label')!;
-        button.addEventListener('pointerenter', () => {
-          aim({ row, column });
-          root.querySelector<HTMLElement>('.warning')!.textContent = resultName(shots[0]);
-        });
-        button.addEventListener('pointerleave', () => aim());
-        grid.append(mark);
-        if (newShot && newShot.cell.row === row && newShot.cell.column === column)
-          impact(
-            mark,
-            newShot.result,
-            ownShot
-              ? ships.find(
-                  (s, i) =>
-                    i % models.length !== 0 &&
-                    i % models.length !== 2 &&
-                    !damage(s, incoming, outgoing, sharedShots).every(Boolean),
-                )
-              : undefined,
-            size,
-            newShot.cell,
-          );
-      }
-    }
-
-  const visible: VisibleShip[] = [];
-  const displayed = [
-    ...ships.map((ship, modelIndex) => ({ ship, modelIndex, revealed: false })),
-    ...sunkOpponentShips.map(({ ship, modelIndex }) => ({ ship, modelIndex, revealed: true })),
-  ];
-  displayed.forEach(({ ship, modelIndex, revealed }) => {
-    const overlay = document.createElement('span');
-    overlay.className = `ship-overlay${revealed ? ' revealed' : ''}`;
-    overlay.style.gridColumn = `${ship.start.column + 2} / span ${ship.horizontal ? ship.length : 1}`;
-    overlay.style.gridRow = `${ship.start.row + 2} / span ${ship.horizontal ? 1 : ship.length}`;
-    const image = document.createElement('img');
-    image.src = models[modelIndex % models.length];
-    image.alt = '';
-    image.draggable = false;
-    const vessel = document.createElement('span');
-    vessel.className = 'vessel';
-    if (!ship.horizontal) vessel.classList.add('vertical');
-    if (image.getAttribute('src') === submarine) vessel.classList.add('submarine');
-    if (launchFrom !== undefined && modelIndex >= launchFrom) {
-      overlay.classList.add('launch');
-      overlay.style.animationDelay = (modelIndex - launchFrom) * 75 + 'ms';
-    }
-    const damageMap = damage(ship, incoming, outgoing, sharedShots);
-    if (revealed || (match?.state.fleet.length && damageMap.every(Boolean))) {
-      vessel.classList.add('wreck');
-      if (
-        newShot?.result === 'SUNK' &&
-        shipCells(ship).some((c) => coordinate(c) === coordinate(newShot!.cell))
-      ) {
-        overlay.classList.add('sinking');
-      }
-    }
-    motionPhase(vessel, 3450 + modelIndex * 320, modelIndex * 1190);
-    const livery = revealed ? (match?.options?.opponentLivery ?? standard) : colors;
-    image.className = 'profile';
-    const pennant = document.createElement('i');
-    pennant.className = 'pennant';
-    pennant.style.background = flags[livery.flag][1];
-    if (livery.paint !== 'steel') {
-      const tint = document.createElement('i');
-      tint.className = 'tint';
-      tint.style.background = paints[livery.paint][1];
-      tint.style.maskImage = 'url(' + image.src + ')';
-      vessel.append(tint);
-    }
-    const model = modelIndex % models.length;
-    visible.push({
-      livery,
-      ship,
-      model,
-      damage: damageMap,
-      revealed,
-      sunk: vessel.classList.contains('wreck'),
-      sinking: overlay.classList.contains('sinking'),
-    });
-    if (vessel.classList.contains('wreck')) {
-      const debris = document.createElement('span');
-      debris.className = 'flotsam';
-      debris.style.gridArea = overlay.style.gridArea;
-      debris.setAttribute('aria-hidden', 'true');
-      for (let i = 0; i < ship.length * 2; i++) {
-        const piece = document.createElement('i');
-        piece.style.left = 5 + ((i * 37 + model * 13) % 87) + '%';
-        piece.style.top = 8 + ((i * 53 + model * 19) % 78) + '%';
-        motionPhase(piece, 3400 + i * 230, i * 870);
-        debris.append(piece);
-      }
-      if (overlay.classList.contains('sinking')) debris.classList.add('surfacing');
-      grid.append(debris);
-    }
-    if (overlay.classList.contains('sinking')) {
-      const bubbles = document.createElement('span');
-      bubbles.className = 'bubbles';
-      bubbles.style.gridArea = overlay.style.gridArea;
-      bubbles.setAttribute('aria-hidden', 'true');
-      for (let i = 0; i < 18; i++) {
-        const bubble = document.createElement('i');
-        bubble.style.cssText =
-          'left:' +
-          Math.random() * 90 +
-          '%;top:' +
-          Math.random() * 90 +
-          '%;animation-delay:' +
-          (impactDelay + Math.random() * 660) +
-          'ms';
-        bubbles.append(bubble);
-      }
-      grid.append(bubbles);
-    }
-    const picture = document.createElement('picture');
-    const compact = document.createElement('source');
-    compact.media = '(max-width: 600px)';
-    compact.srcset = deck(model, ship.length, ship.horizontal, true, livery);
-    const perspective = new Image();
-    perspective.alt = '';
-    perspective.draggable = false;
-    perspective.src = deck(model, ship.length, ship.horizontal, false, livery);
-    picture.append(compact, perspective);
-    vessel.append(image, picture, pennant);
-    overlay.setAttribute('aria-hidden', 'true');
-    overlay.append(vessel);
-    grid.append(overlay);
-    if (!revealed && damageMap.some(Boolean) && !damageMap.every(Boolean)) {
-      const cell = shipCells(ship)[damageMap.indexOf(true)];
-      const smoke = document.createElement('span');
-      smoke.className = damageMap.filter(Boolean).length * 2 >= ship.length ? 'smoke severe' : 'smoke';
-      smoke.setAttribute('aria-hidden', 'true');
-      smoke.style.gridRow = String(cell.row + 2);
-      smoke.style.gridColumn = String(cell.column + 2);
-      smoke.innerHTML = '<i></i><i></i><i></i>';
-      grid.append(smoke);
-    }
-  });
-  void loadFleet.then((mount) => {
-    if (grid.isConnected) mount?.(grid, size, visible);
-  });
-  newShot = undefined;
-  launchFrom = undefined;
-  const viewport = document.createElement('div');
-  viewport.className = 'ocean-view';
-  viewport.append(grid);
-  const views = document.createElement('div');
-  views.className = 'views';
-  views.setAttribute('role', 'group');
-  views.setAttribute('aria-label', 'Vista do tabuleiro');
-  views.innerHTML = `
-    <button type="button"><svg viewBox="0 0 24 20" aria-hidden="true"><path d="M1 8 16 2 23 12 8 18Z M5 13 20 7 M9 5 16 15"/></svg>Inclinada</button>
-    <button type="button"><svg viewBox="0 0 24 20" aria-hidden="true"><path d="M4 2H20V18H4Z M12 2V18 M4 10H20"/></svg>De cima</button>`;
-  const [tilt, top] = Array.from(views.querySelectorAll('button'));
-  function setView(value: boolean) {
-    angled = value;
-    document.body.classList.toggle('angled', angled);
-    tilt.setAttribute('aria-pressed', String(angled));
-    top.setAttribute('aria-pressed', String(!angled));
-  }
-  setView(angled);
-  for (const button of [tilt, top]) {
-    button.onclick = () => {
-      setView(button === tilt);
-      try {
-        localStorage.setItem('naval-view', angled ? 'angled' : 'top');
-      } catch {
-        /* Session-only preference. */
-      }
-    };
-  }
-  const { frame, panel } = controls(viewport, grid);
-  const toolbar = document.createElement('div');
-  toolbar.className = 'toolbar';
-  toolbar.append(views, panel);
-  wrapper.append(toolbar, frame);
-  const legend = document.createElement('p');
-  legend.className = 'hint legend';
-  legend.innerHTML =
-    '<span class="legend-item"><i></i> Sua frota</span> <span class="legend-item"><span class="legend-x hit" aria-hidden="true">✕</span> Acerto</span><span class="legend-item"><span class="legend-x miss" aria-hidden="true">✕</span> Água</span>';
-  wrapper.append(legend);
-  return wrapper;
-}
 function render(): void {
   window.clearTimeout(clockTimer);
-  root.innerHTML = `<section class="shell">
+  if (!root.querySelector('.shell'))
+    root.innerHTML = `<section class="shell">
     <header><h1>Batalha Naval</h1><span class="mode"></span>
       <select aria-label="Cenário do mar" class="scene">
         <option value="day">Dia</option><option value="cycle">Ciclo dia e noite</option><option value="night">Noite</option>
@@ -615,7 +261,8 @@ function render(): void {
     <p class="feedback" role="alert"></p>
     <div class="layout"></div></section>`;
   const picker = root.querySelector<HTMLSelectElement>('.scene')!;
-  picker.after(soundControl());
+  if (!root.querySelector('.sound')) picker.after(soundControl());
+  root.querySelector('.exit')!.textContent = practice ? '← Sair do treino' : '← Voltar à sala';
   picker.disabled = !practice;
   picker.value = practice ? scene : (match?.options?.scene ?? 'day');
   if (!picker.value) picker.value = 'day';
@@ -631,7 +278,7 @@ function render(): void {
       /* Session-only preference. */
     }
   };
-  root.querySelector('.exit')!.addEventListener('click', () => {
+  root.querySelector<HTMLButtonElement>('.exit')!.onclick = () => {
     if (window.parent !== window)
       sendBridgeMessage(window.parent, location.origin, {
         protocolVersion: 1,
@@ -639,7 +286,7 @@ function render(): void {
         requestId: crypto.randomUUID(),
         payload: {},
       });
-  });
+  };
   root.querySelector<HTMLElement>('.feedback')!.textContent = connectionError || message;
   if (!match) return;
 
@@ -657,11 +304,19 @@ function render(): void {
   const shipName = (i: number) => (fleet.join() === '5,4,3,3,2' ? names[i] : `Navio ${i + 1}`);
   root.querySelector('.mode')!.textContent = practice ? 'Treino' : `${size} × ${size}`;
   const layout = root.querySelector<HTMLElement>('.layout')!;
-  layout.innerHTML = `<div class="status" role="status"><strong></strong><span></span></div>
+  if (!layout.querySelector('.status'))
+    layout.innerHTML = `<div class="status" role="status"><strong></strong><span></span></div>
     <aside class="roster panel"><h2>Sua frota <span></span></h2><ol></ol></aside>
     <aside class="console panel"><div class="scope" aria-hidden="true"><b class="coordinate">––</b></div>
       <div class="warning"></div><div class="details"></div></aside>`;
   const status = layout.querySelector<HTMLElement>('.status')!;
+  status.className = 'status';
+  status.innerHTML = '<strong></strong><span></span>';
+  layout.querySelector('ol')!.replaceChildren();
+  layout.querySelector('.livery')?.remove();
+  layout.querySelector('.details')!.replaceChildren();
+  layout.querySelector('.warning')!.textContent = '';
+  layout.querySelector('.coordinate')!.textContent = '––';
   const setStatus = (title: string, tip: string, tone = 'ready') => {
     status.classList.add(tone);
     status.querySelector('strong')!.textContent = title;
@@ -699,7 +354,9 @@ function render(): void {
 
   if (botTurn() && !connectionError) status.classList.add('thinking');
   motionPhase(layout.querySelector<HTMLElement>('.scope')!, 5000, 0);
+  if (newShot) lastImpact = coordinate(newShot.cell);
   const map = board(
+    { root, match: current, colors, horizontal, busy, newShot, lastImpact, launchFrom },
     size,
     own,
     state.sunkOpponentShips ?? [],
@@ -730,8 +387,8 @@ function render(): void {
     status.append(label);
     showConnection(live);
   }
-  if (!setup && !finished && current.options?.remainingMs != null) countdown(status);
-  if (finished && !practice && current.options) {
+  if (!stopped && !setup && !finished && current.options?.remainingMs != null) countdown(status);
+  if (!stopped && finished && !practice && current.options) {
     const pending = current.options.rematch;
     function action(label: string, cancel: boolean) {
       const button = document.createElement('button');
@@ -745,8 +402,10 @@ function render(): void {
     if (pending !== 'SENT') action(pending === 'NONE' ? 'Pedir revanche' : 'Aceitar revanche', false);
     if (pending !== 'NONE') action(pending === 'SENT' ? 'Cancelar pedido' : 'Recusar', true);
   }
+  newShot = undefined;
+  launchFrom = undefined;
   map.classList.add('map');
-  layout.append(map);
+  if (!map.isConnected) layout.append(map);
 
   const list = layout.querySelector('ol')!;
   let afloat = 0;
@@ -844,6 +503,7 @@ function render(): void {
       <div>Seus disparos <b>${state.outgoing.length}</b></div>
       <div>Tiros recebidos <b>${state.incoming.length}</b></div>
       <div>Inimigos afundados <b>${state.sunkOpponentShips?.length ?? 0}/${fleet.length}</b></div>`;
+    if (finished && current.report) addReport(details, current);
     if (isShared && !finished)
       details.insertAdjacentHTML(
         'beforeend',
@@ -852,50 +512,64 @@ function render(): void {
   }
 }
 render();
-fetch('./game.json')
-  .then((r) => r.json())
-  .then((manifest) => {
-    if (!isGameManifest(manifest)) throw new Error('Manifesto inválido');
-  })
-  .catch(() => {
-    message = 'Não foi possível validar o jogo.';
-    render();
-  });
-if (window.parent !== window) {
-  const requestId = crypto.randomUUID();
-  window.addEventListener('message', (event) => {
-    const value = readBridgeMessage(event, location.origin, window.parent);
-    if (!value || value.type !== 'PLATFORM_INIT' || value.requestId !== requestId || initialized) return;
-    initialized = true;
-    matchId = value.payload.matchId;
-    ticket = value.payload.ticket;
-    practice = value.payload.playerId === 'practice';
+async function bootstrap() {
+  const valid = await fetch('./game.json')
+    .then((r) => r.json())
+    .then((manifest) => {
+      if (!isGameManifest(manifest) || manifest.id !== 'battleship') throw new Error('Manifesto inválido');
+      return true;
+    })
+    .catch(() => {
+      message = 'Não foi possível validar o jogo.';
+      render();
+    });
+  if (!valid) return;
+  if (window.parent !== window) {
+    const requestId = crypto.randomUUID();
+    window.addEventListener('message', (event) => {
+      const value = readBridgeMessage(event, location.origin, window.parent);
+      if (!value || value.type !== 'PLATFORM_INIT' || value.requestId !== requestId || initialized) return;
+      initialized = true;
+      practice = value.payload.playerId === 'practice';
+      request = gameClient(
+        '/api/battleship/' + (practice ? 'practice/' : 'game/') + value.payload.matchId,
+        value.payload.ticket,
+        (reason) => {
+          stopped = true;
+          stopLive?.();
+          window.clearTimeout(practiceTimer);
+          connectionError = reason;
+          render();
+        },
+      );
+      sendBridgeMessage(window.parent, location.origin, {
+        protocolVersion: 1,
+        type: 'GAME_INITIALIZED',
+        requestId,
+        payload: {},
+      });
+      message = 'Conectando à partida...';
+      render();
+      if (practice) void refresh();
+      else
+        stopLive = followMatch(
+          () => request<SocketGrant>('/socket-ticket', {}),
+          () => match?.revision ?? -1,
+          () => busy || refreshing,
+          refresh,
+          showConnection,
+        );
+    });
     sendBridgeMessage(window.parent, location.origin, {
       protocolVersion: 1,
-      type: 'GAME_INITIALIZED',
+      type: 'GAME_READY',
       requestId,
       payload: {},
     });
-    message = 'Conectando à partida...';
+    window.addEventListener('pagehide', () => stopLive?.());
+  } else {
+    message = 'Abra este jogo pelo Play Hub para entrar em uma partida.';
     render();
-    if (practice) void refresh();
-    else
-      stopLive = followMatch(
-        () => request<SocketGrant>('/socket-ticket', {}),
-        () => match?.revision ?? -1,
-        () => busy || refreshing,
-        refresh,
-        showConnection,
-      );
-  });
-  sendBridgeMessage(window.parent, location.origin, {
-    protocolVersion: 1,
-    type: 'GAME_READY',
-    requestId,
-    payload: {},
-  });
-  window.addEventListener('pagehide', () => stopLive?.());
-} else {
-  message = 'Abra este jogo pelo Play Hub para entrar em uma partida.';
-  render();
+  }
 }
+void bootstrap();
