@@ -162,3 +162,25 @@ body[data-scene='cycle'] .sea {
   }
 }
 
+.flotsam i:nth-child(3n) {
+  width: 8px;
+  height: 9px;
+  border-radius: 45%;
+  background: linear-gradient(#48332a 30%,#e39953 30% 56%,#663723 56%);
+  box-shadow: 2px 1px 3px #0008, -3px 2px 2px #a4ebff88;
+}
+.flotsam i::before {
+  content: "";
+  position: absolute;
+  inset: -4px -6px;
+  border-radius: 50%;
+  border-bottom: 1px solid #b9efff99;
+}
+.smoke.severe::before {
+  content: "";
+  position: absolute;
+  inset: 15%;
+  border-radius: 50%;
+  background: radial-gradient(#ffad47,#df4b0c77 32%,#210e09aa 50%,transparent 72%);
+  box-shadow: 0 0 9px #ff641933;
+}

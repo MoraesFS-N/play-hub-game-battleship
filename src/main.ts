@@ -1,3 +1,4 @@
+import { addReport } from './report';
 import { board, models } from './board';
 import type { Match } from './match';
 import { gameClient, RevisionConflict } from './client';
@@ -502,6 +503,7 @@ function render(): void {
       <div>Seus disparos <b>${state.outgoing.length}</b></div>
       <div>Tiros recebidos <b>${state.incoming.length}</b></div>
       <div>Inimigos afundados <b>${state.sunkOpponentShips?.length ?? 0}/${fleet.length}</b></div>`;
+    if (finished && current.report) addReport(details, current);
     if (isShared && !finished)
       details.insertAdjacentHTML(
         'beforeend',

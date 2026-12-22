@@ -44,6 +44,22 @@ function projectile(mark: HTMLElement, source: Ship | undefined, size: number) {
       return;
     }
     c!.clearRect(0, 0, canvas.width, canvas.height);
+    if (source && t < 0.42) {
+      c!.save();
+      c!.translate(a, b);
+      c!.rotate(Math.atan2(y - b - 4 * height, x - a));
+      c!.globalAlpha = 1 - t / 0.42;
+      c!.fillStyle = '#fff2a6';
+      c!.shadowColor = '#ff7024';
+      c!.shadowBlur = 18;
+      c!.beginPath();
+      c!.moveTo(-4, 0);
+      c!.lineTo(7, -6);
+      c!.lineTo(32, 0);
+      c!.lineTo(7, 6);
+      c!.fill();
+      c!.restore();
+    }
     c!.shadowBlur = 8;
     c!.shadowColor = '#ff9927';
     for (let i = 14; i >= 0; i--) {

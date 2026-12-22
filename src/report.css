@@ -1,0 +1,72 @@
+.review {
+  margin: auto;
+  width: min(92vw, 510px);
+  max-height: 94dvh;
+  overflow: auto;
+  background: #091c2a;
+  color: #dff7ff;
+  border: 1px solid #397187;
+  border-radius: 18px;
+  padding: 18px;
+  font-size: 14px;
+}
+.review::backdrop {
+  background: #010b19cc;
+}
+.review form,
+.review-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.review input {
+  flex: 1;
+  min-width: 0;
+  accent-color: #52e0ce;
+}
+.review button,
+.review-open {
+  background: #124359;
+  color: #d6fffa;
+  padding: 9px;
+  border: 1px solid #50b9ba;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.review-open {
+  width: 100%;
+  margin-top: 14px;
+}
+.review-map {
+  margin: 12px auto;
+  display: grid;
+  gap: 2px;
+  width: min(100%, 46dvh);
+  font: bold min(4vw, 2.7dvh) monospace;
+}
+.review-map span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: #164058;
+  line-height: 1;
+}
+.review-map .home {
+  background: #087766;
+}
+.review-map .away {
+  background: #ad5325;
+}
+.review-map .home.away {
+  background: repeating-linear-gradient(45deg, #087766 0 5px, #ad5325 5px 10px);
+}
+.review-map .last {
+  outline: 2px solid #ffdf76;
+  color: #fff9ae;
+}
+.review output {
+  display: block;
+  color: #ffdf76;
+  margin: 12px 0;
+}

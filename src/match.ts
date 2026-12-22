@@ -3,6 +3,7 @@ import type { Shot } from './tactical';
 import type { Ship } from './placement';
 export type RevealedShip = { ship: Ship; modelIndex: number };
 export type Match = {
+  report?: { opponent: Ship[]; shots: (Shot & { mine: boolean })[]; seconds: number | null } | null;
   options?: {
     scene: string;
     turnSeconds: number;
