@@ -142,7 +142,7 @@ export function addReport(
         };
         footer.append(item);
       }
-      dialog.append(footer);
+      dialog.querySelector('form')!.after(footer);
     }
     document.body.append(dialog);
     draw();

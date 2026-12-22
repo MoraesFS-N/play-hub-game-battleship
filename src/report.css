@@ -42,8 +42,8 @@
   margin: 12px auto;
   display: grid;
   gap: 2px;
-  width: min(100%, 46dvh);
-  font: bold min(4vw, 2.7dvh) monospace;
+  width: min(100%, 36dvh, 320px);
+  font: bold min(4vw, 2.2dvh) monospace;
 }
 .review-map span {
   display: grid;
