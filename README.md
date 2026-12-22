@@ -65,3 +65,9 @@ O relógio usa remainingMs do servidor. Ao zerar, o jogo busca a revisão atual 
 O mar mantém até quatro ondas de disparos simultâneas. A iluminação do céu e dos reflexos acompanha o cenário. A vista inclinada usa reflexos 3D com WebGL e o feixe do farol pode ultrapassar a camada da costa. Os aviões de patrulha são ilustrações originais e não interceptam cliques.
 
 O fogo e a fumaça usam apenas danos da frota visível. A posição estéreo acompanha a projeção da câmera e o áudio começa desligado. A preferência de movimento reduzido desativa os voos e relâmpagos.
+
+## Organização do cliente
+
+Use Node 22.13+ e inicialize o submódulo sdk. Execute `npm ci`, `npm run lint`, `npm run format:check`, `npm test` e `npm run build`. A CI verifica o SDK separadamente. Para um SDK privado, configure SDK_READ_TOKEN de leitura.
+
+O módulo match define as representações da API. client controla a sessão por partida e live acompanha as revisões. main coordena o ciclo do iframe. board preserva as casas entre jogadas e reconstrói a grade na preparação ou troca de rodada. fleet3d e sea mantêm os recursos gráficos. style.css ordena as camadas de estilo. O servidor decide turnos, acertos e resultado.

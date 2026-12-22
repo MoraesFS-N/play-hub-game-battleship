@@ -367,12 +367,28 @@ export function renderer() {
   }
   let stopped = false;
   const stop = () => {
+    if (stopped) return;
     stopped = true;
     renderer.setAnimationLoop(null);
     observer.disconnect();
     canvas.parentElement?.classList.remove('rendered');
     canvas.remove();
+    for (const entry of fleet.values()) entry.object.dispose();
+    fleet.clear();
+    mirror.dispose();
+    light.shadow.dispose();
+    for (const mesh of [depth, reflection, shadows]) mesh.material.dispose();
+    for (const geometry of [unit, sphere, plane, depth.geometry]) geometry.dispose();
+    for (const material of materials.values()) {
+      material.map?.dispose();
+      material.dispose();
+    }
+    materials.clear();
+    renderer.dispose();
   };
+  window.addEventListener('pagehide', (event) => {
+    if (!event.persisted) stop();
+  });
   canvas.addEventListener('webglcontextlost', stop);
   renderer.setAnimationLoop((now) => {
     try {
@@ -427,6 +443,6 @@ export function renderer() {
       }
     // Keep the vector fallback hidden across grid rebuilds once the first frame has painted.
     if (canvas.parentElement?.classList.contains('rendered')) grid.classList.add('rendered');
-    grid.append(canvas);
+    if (canvas.parentElement !== grid) grid.append(canvas);
   };
 }

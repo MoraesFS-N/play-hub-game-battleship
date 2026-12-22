@@ -1,0 +1,405 @@
+:root {
+  font:
+    16px system-ui,
+    sans-serif;
+  color: #effaff;
+  background: #04101f;
+  --mint: #5ef2ce;
+  --line: #24485e;
+  --muted: #abc6d8;
+  --red: #ff5565;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 12% -10%, #17999d66, transparent 54%),
+    radial-gradient(ellipse at 90% 55%, #09547455, transparent 55%),
+    linear-gradient(#041a2ad9, #031125ed 70%, #030c18f5),
+    url('./assets/ocean-water.png') center/cover;
+  position: relative;
+  isolation: isolate;
+  overflow-x: clip;
+}
+.shell {
+  max-width: 1260px;
+  margin: auto;
+  padding: clamp(6px, 1.2vw, 16px);
+}
+header,
+h1,
+h2,
+.status,
+.legend,
+.legend-item,
+.roster li div,
+.details div {
+  display: flex;
+  align-items: center;
+}
+header {
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 16px;
+}
+h1,
+h2,
+p,
+ol {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(18px, 3vw, 27px);
+  letter-spacing: -0.03em;
+  gap: 10px;
+}
+h1:before,
+.north {
+  content: '';
+  background: url('./assets/compass.svg') center/contain no-repeat;
+}
+h1:before {
+  width: 1.55em;
+  aspect-ratio: 1;
+}
+.mode,
+h2 span,
+.coordinate,
+small,
+.details b,
+.axis {
+  font:
+    700 14px ui-monospace,
+    monospace;
+  color: #9deaff;
+}
+.mode {
+  padding: 5px 10px;
+  border: 1px solid #28516a;
+  border-radius: 7px;
+}
+button {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  color: inherit;
+  background: #13354a;
+  border: 1px solid #326078;
+  border-radius: 9px;
+  padding: 11px;
+}
+button:disabled {
+  cursor: default;
+}
+button:not(.cell):disabled {
+  opacity: 0.48;
+}
+button:enabled:hover {
+  border-color: var(--mint);
+}
+button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+.exit {
+  margin-left: auto;
+  background: transparent;
+}
+.primary {
+  background: var(--mint);
+  color: #032638;
+}
+.primary:enabled:hover {
+  background: #abffe8;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(184px, 1fr) minmax(0, 2.65fr) minmax(184px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.panel {
+  background: linear-gradient(155deg, #0c263b, #071928);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 16px 40px #0003;
+  padding: 16px;
+  min-width: 0;
+}
+.status {
+  grid-column: 1/-1;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  color: #c3deed;
+  font-size: 14px;
+}
+.status strong {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 16px;
+  color: var(--mint);
+  background: #0d393c;
+  padding: 7px 14px;
+  border: 1px solid #23706a;
+  border-radius: 30px;
+}
+.status strong:before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  box-shadow: 0 0 12px;
+  border-radius: 50%;
+}
+.waiting strong,
+.end strong {
+  background: #352c1f;
+  color: #ffd68a;
+  border-color: #836136;
+}
+.feedback:not(:empty) {
+  margin-top: 12px;
+  padding: 10px;
+  background: #462733;
+  border: 1px solid #a6505b;
+  border-radius: 10px;
+  color: #ffbfbb;
+  text-align: center;
+}
+.roster {
+  grid-column: 1;
+  grid-row: 2;
+}
+h2,
+.details div,
+.roster li div {
+  justify-content: space-between;
+}
+h2 {
+  font-size: 17px;
+}
+ol {
+  list-style: none;
+  padding: 0;
+}
+li {
+  padding: 12px 0;
+  font-size: 13px;
+  font-weight: 600;
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+}
+li img {
+  display: block;
+  width: 92%;
+  height: clamp(23px, 3vw, 34px);
+  object-fit: contain;
+  object-position: left bottom;
+  margin-bottom: 6px;
+  filter: brightness(1.55);
+}
+small {
+  font-size: 12px;
+}
+.segments {
+  gap: 4px;
+  margin-top: 7px;
+}
+.segments i {
+  height: 5px;
+  flex: 1;
+  border-radius: 3px;
+  background: var(--mint);
+}
+.pending .segments i {
+  background: #365164;
+}
+.pending img,
+.lost img {
+  opacity: 0.52;
+  filter: grayscale(1);
+}
+.current {
+  color: #ffdf94;
+}
+.current i {
+  background: #ffca66;
+}
+.segments .damaged {
+  background: var(--red);
+}
+.lost small,
+.warning {
+  color: #ffad98;
+}
+.console {
+  grid-column: 3;
+  grid-row: 2;
+}
+.scope {
+  position: relative;
+  border-radius: 50%;
+  width: 90%;
+  aspect-ratio: 1;
+  margin: 6px auto;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background:
+    repeating-radial-gradient(circle, #42ffcd4d 0 1px, transparent 2px 23%),
+    linear-gradient(90deg, transparent 49.5%, #42ffcd44 50%, transparent 50.5%),
+    linear-gradient(transparent 49.5%, #42ffcd44 50%, transparent 50.5%), #062e35;
+  border: 1px solid #258b80;
+  box-shadow: 0 0 0 5px #123946;
+}
+.scope:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(transparent 72%, #2effbd66 99%, #63ffcb);
+  animation: sweep 5s linear infinite;
+}
+@keyframes sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.coordinate {
+  position: relative;
+  color: #afffe7;
+  font-size: 26px;
+  text-shadow: 0 1px 6px #001b26;
+}
+.warning {
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  margin: 12px 0;
+}
+.details {
+  display: grid;
+  gap: 9px;
+  font-size: 13px;
+  color: #c1d9e7;
+}
+.details div {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+  gap: 4px;
+}
+.details p {
+  line-height: 1.55;
+  background: #112f42;
+  border-radius: 9px;
+  padding: 10px;
+  border-left: 3px solid #52c7ff;
+}
+.map {
+  grid-column: 2;
+  grid-row: 2;
+  padding: 12px 16px 14px 10px;
+  border-color: #347290;
+}
+.board {
+  --axis: clamp(18px, 2.4vw, 28px);
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  gap: 2px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: linear-gradient(145deg, #1acfc31c, #041b4940);
+  box-shadow:
+    0 0 0 2px #81e1ff,
+    0 0 20px #37bada66;
+  border-radius: 8px;
+}
+.sea {
+  background: url('./assets/ocean-water.png') center/cover;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.sea canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sea:empty:before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: url('./assets/ocean-water.png') center/cover;
+    opacity: 0.45;
+    animation: current 15s ease-in-out infinite alternate;
+  }
+}
+@keyframes current {
+  from {
+    transform: scale(1.13) translate(-4%, 1%);
+  }
+  to {
+    transform: scale(1.14) translate(4%, -2%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sea canvas {
+    display: none;
+  }
+}
+.axis,
+.north {
+  display: grid;
+  place-items: center;
+  background-color: #0a2337;
+  color: #c9eaff;
+  font-size: clamp(10px, 1.2vw, 14px);
+}
+.axis.aim {
+  background: var(--mint);
+  color: #082134;
+  border-radius: 4px;
+}
+.cell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  background: #00385735;
+  border: 1px solid #83dcf65c;
+  border-radius: 4px;
+}
+.cell.occupied {
+  background: #40b3ad54;
+  border-color: #69e8d4aa;
+}
+.cell:enabled:is(:hover, :focus-visible),
+.cell.valid {
+  background: #33dba488;
+  outline: 2px solid var(--mint);
+  outline-offset: -2px;
+}
+.cell.occupied:enabled:is(:hover, :focus-visible),
+.cell.invalid {
+  background: #e45d4888;
+  outline-color: #ff987f;
+}
+.cell:enabled:is(:hover, :focus-visible):before {
+  content: '';
+  position: absolute;
+  inset: 14%;
+  border: 2px solid white;
+  border-radius: 50%;
+  z-index: 2;
+  box-shadow: 0 0 6px #001627;
+}

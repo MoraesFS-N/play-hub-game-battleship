@@ -109,16 +109,26 @@ export function createSea(): HTMLElement {
       if (visible && !document.hidden && !reduced.matches && !gl.isContextLost())
         frame = requestAnimationFrame(draw);
     };
-    new IntersectionObserver(([entry]) => {
+    const observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
       sync();
-    }).observe(layer);
+    });
+    observer.observe(layer);
     reduced.addEventListener('change', sync);
     document.addEventListener('visibilitychange', sync);
-    canvas.addEventListener('webglcontextlost', () => {
+    function dispose() {
+      observer.disconnect();
+      reduced.removeEventListener('change', sync);
+      document.removeEventListener('visibilitychange', sync);
+      gl?.deleteTexture(texture);
+      gl?.deleteProgram(program);
       cancelAnimationFrame(frame);
       canvas.remove();
+    }
+    window.addEventListener('pagehide', (event) => {
+      if (!event.persisted) dispose();
     });
+    canvas.addEventListener('webglcontextlost', dispose);
   };
   image.src = ocean;
   return layer;

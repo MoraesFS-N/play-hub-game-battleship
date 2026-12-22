@@ -1,0 +1,112 @@
+.scene {
+  padding: 8px 10px;
+  border: 1px solid #326078;
+  border-radius: 9px;
+  background: #0b283b;
+  color: #e4f9ff;
+  font: 600 14px system-ui;
+  max-width: 100%;
+}
+.scene:focus-visible {
+  outline: 2px solid var(--mint);
+}
+.sync {
+  font-size: 11px;
+  color: #a4ead9;
+}
+@media (max-width: 560px) {
+  header {
+    flex-wrap: wrap;
+  }
+  .scene {
+    order: 3;
+    width: 100%;
+    font-size: 13px;
+    padding: 5px;
+  }
+}
+.smoke {
+  pointer-events: none;
+  position: relative;
+  z-index: 2;
+}
+.smoke i {
+  position: absolute;
+  left: 35%;
+  top: 30%;
+  width: 46%;
+  height: 48%;
+  border-radius: 50%;
+  background: radial-gradient(#1b2029 10%, #414652ba 44%, transparent 72%);
+  animation: plume 2.4s ease-out infinite;
+}
+.smoke i:nth-child(2) {
+  animation-delay: -0.8s;
+}
+.smoke i:nth-child(3) {
+  animation-delay: -1.6s;
+}
+@keyframes plume {
+  from {
+    opacity: 0.95;
+    transform: scale(0.65);
+  }
+  to {
+    opacity: 0;
+    transform: translate(85%, -245%) scale(2.15);
+  }
+}
+body[data-scene='night'] {
+  background: radial-gradient(ellipse at 60% 0%, #223761, #030817 70%);
+}
+body[data-scene='night'] .sea {
+  filter: brightness(0.56) saturate(0.82) hue-rotate(20deg);
+}
+body[data-scene='night'] .map {
+  box-shadow: 0 0 38px #558dff26;
+}
+body[data-scene='storm'] {
+  background: linear-gradient(#223945, #081524 74%);
+}
+body[data-scene='storm'] .sea {
+  filter: saturate(0.52) brightness(0.74);
+}
+body[data-scene='fog'] {
+  background: linear-gradient(165deg, #43606f, #0c2438 64%);
+}
+body:is([data-scene='fog'], [data-scene='storm']) .map:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+body[data-scene='fog'] .map:after {
+  background:
+    radial-gradient(ellipse at 25% 32%, #d3e7ed7a, transparent 42%),
+    radial-gradient(ellipse at 65% 75%, #d1e4e96b, transparent 53%);
+  background-size: 125% 105%;
+  animation: mist 12s ease-in-out infinite alternate;
+}
+@keyframes mist {
+  to {
+    background-position: 100% 0;
+  }
+}
+body[data-scene='storm'] .map:after {
+  background-image: url('./assets/rain.svg');
+  opacity: 0.55;
+  animation: rain 0.86s linear infinite;
+}
+@keyframes rain {
+  to {
+    background-position: -68px 196px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .smoke i {
+    transform: translate(10%, -55%);
+    opacity: 0.6;
+  }
+}
+
