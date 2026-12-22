@@ -34,13 +34,19 @@ export function statistics(own: Ship[], report: Report) {
   };
 }
 
-export function addReport(panel: HTMLElement, match: Match) {
+export function addReport(
+  panel: HTMLElement,
+  match: Match,
+  actions?: { again: () => void; exit: () => void },
+) {
   const report = match.report!;
   const button = document.createElement('button');
   button.className = 'review-open';
   button.textContent = 'Relatório e replay';
   panel.append(button);
+
   button.onclick = () => {
+    button.dataset.opened = 'true';
     const { shots, opponent, seconds } = report;
     const { fleet } = match.state;
     const stats = statistics(fleet, report);
@@ -121,8 +127,26 @@ export function addReport(panel: HTMLElement, match: Match) {
       pause();
       dialog.remove();
     };
+    if (actions) {
+      const footer = document.createElement('footer');
+      for (const [label, action] of [
+        ['Voltar ao catálogo', actions.exit],
+        ['Revanche', actions.again],
+      ] as const) {
+        const item = document.createElement('button');
+        item.textContent = label;
+        item.onclick = () => {
+          pause();
+          dialog.close();
+          action();
+        };
+        footer.append(item);
+      }
+      dialog.append(footer);
+    }
     document.body.append(dialog);
     draw();
     dialog.showModal();
   };
+  return button;
 }

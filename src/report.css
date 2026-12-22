@@ -70,3 +70,14 @@
   color: #ffdf76;
   margin: 12px 0;
 }
+.review footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 16px;
+}
+.review footer button:last-child {
+  background: #60efd4;
+  color: #062738;
+  font-weight: bold;
+}
