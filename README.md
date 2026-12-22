@@ -59,3 +59,9 @@ Na vista 3D, os canhões de uma embarcação própria disponível giram e recuam
 No multiplayer o cenário é fixo. A escolha de pintura e bandeira durante a preparação vale para a frota inteira e é salva ao confirmar. O treino permite experimentar cenários e cores sem salvar na conta.
 
 O relógio usa remainingMs do servidor. Ao zerar, o jogo busca a revisão atual e evita repetir um tiro antigo em partidas cronometradas. A conexão permanece ativa após o resultado para solicitar, aceitar, cancelar ou recusar revanche. A troca de roundId limpa a formação e os marcadores.
+
+### Ambientação naval
+
+O mar mantém até quatro ondas de disparos simultâneas. A iluminação do céu e dos reflexos acompanha o cenário. A vista inclinada usa reflexos 3D com WebGL e o feixe do farol pode ultrapassar a camada da costa. Os aviões de patrulha são ilustrações originais e não interceptam cliques.
+
+O fogo e a fumaça usam apenas danos da frota visível. A posição estéreo acompanha a projeção da câmera e o áudio começa desligado. A preferência de movimento reduzido desativa os voos e relâmpagos.

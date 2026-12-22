@@ -1,5 +1,5 @@
 import { customize, standard, flags, paints, type Livery } from './livery';
-import { impactDelay, lighting } from './atmosphere';
+import { impactDelay, lighting, resetEffects } from './atmosphere';
 import { controls } from './camera';
 import { soundControl, weatherSound } from './sound';
 import type { VisibleShip } from './fleet3d';
@@ -152,6 +152,7 @@ let clockTimer: number | undefined;
 function receive(next: Match) {
   if (!match || next.options?.roundId !== match.options?.roundId) {
     ships = [];
+    resetEffects();
     lastImpact = undefined;
     newShot = undefined;
     popupElement?.remove();
@@ -323,7 +324,14 @@ function board(
   wrapper.className = 'panel';
   const grid = document.createElement('div');
   grid.className = 'board';
-  wrapper.append(sea);
+  const sky = document.createElement('div');
+  sky.className = 'sky';
+  sky.setAttribute('aria-hidden', 'true');
+  sky.innerHTML = '<i class="patrol"></i><i class="patrol wing"></i><i class="bolt"></i>';
+  const now = performance.now();
+  wrapper.style.setProperty('--sky-phase', -(now % 31000) + 'ms');
+  wrapper.style.setProperty('--flight-phase', -(now % 37000) + 'ms');
+  wrapper.append(sea, sky);
   wrapper.style.setProperty('--strike', impactDelay + 'ms');
   grid.style.gridTemplateColumns = `var(--axis) repeat(${size},minmax(0,1fr))`;
   grid.setAttribute('role', 'group');
@@ -530,6 +538,8 @@ function board(
           '%;animation-delay:' +
           (impactDelay + Math.random() * 660) +
           'ms';
+        bubble.style.setProperty('--drift', (Math.random() - 0.5) * 38 + 'px');
+        bubble.style.width = bubble.style.height = 3 + Math.random() * 8 + 'px';
         bubbles.append(bubble);
       }
       grid.append(bubbles);
@@ -548,14 +558,20 @@ function board(
     overlay.append(vessel);
     grid.append(overlay);
     if (!revealed && damageMap.some(Boolean) && !damageMap.every(Boolean)) {
-      const cell = shipCells(ship)[damageMap.indexOf(true)];
-      const smoke = document.createElement('span');
-      smoke.className = damageMap.filter(Boolean).length * 2 >= ship.length ? 'smoke severe' : 'smoke';
-      smoke.setAttribute('aria-hidden', 'true');
-      smoke.style.gridRow = String(cell.row + 2);
-      smoke.style.gridColumn = String(cell.column + 2);
-      smoke.innerHTML = '<i></i><i></i><i></i>';
-      grid.append(smoke);
+      const damaged = shipCells(ship).filter((_, i) => damageMap[i]);
+      const wear = damaged.length / ship.length;
+      for (const [index, cell] of damaged.entries()) {
+        const smoke = document.createElement('span');
+        smoke.className = wear >= 0.5 ? 'smoke severe' : 'smoke';
+        smoke.setAttribute('aria-hidden', 'true');
+        smoke.style.gridRow = String(cell.row + 2);
+        smoke.style.gridColumn = String(cell.column + 2);
+        smoke.style.setProperty('--heat', String(wear));
+        smoke.style.setProperty('--flicker', -(index * 113 + model * 71) + 'ms');
+        smoke.innerHTML = '<i></i><i></i><i></i>';
+        if (wear >= 0.4) smoke.insertAdjacentHTML('beforeend', '<b></b><b></b>');
+        grid.append(smoke);
+      }
     }
   });
   void loadFleet.then((mount) => {

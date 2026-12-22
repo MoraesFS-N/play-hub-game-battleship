@@ -1,5 +1,5 @@
 import { paints, flags, type Livery } from './livery';
-import { gunAngle, salvo, impactDelay, launchDelay, lighting } from './atmosphere';
+import { lightning, sinkingProgress, gunAngle, salvo, launchDelay, lighting } from './atmosphere';
 import * as T from 'three';
 import { cameraPlane } from './camera';
 import type { Ship } from './placement';
@@ -242,11 +242,16 @@ export function renderer() {
     new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { map: { value: mirror.texture }, clock: { value: 0 } },
+      uniforms: { map: { value: mirror.texture }, clock: { value: 0 }, rough: { value: 1 } },
       vertexShader:
         'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec2 v;uniform sampler2D map;uniform float clock;
-    void main(){float a=sin(v.y*311.+clock*3.+sin(v.x*131.));vec4 c=texture2D(map,v+vec2(.005*a,.004*cos(450.*v.x+clock)));gl_FragColor=vec4(c.rgb*.7,c.a*(.27+.09*a));}`,
+      fragmentShader: `varying vec2 v;uniform sampler2D map;uniform float clock,rough;
+    void main(){
+      float a=sin(v.y*311.+clock*3.+sin(v.x*131.));
+      vec2 drift=rough*vec2(.005*a,.004*cos(450.*v.x+clock));
+      vec4 c=texture2D(map,v+drift)*.65+texture2D(map,v+drift*1.7)*.35;
+      gl_FragColor=vec4(mix(c.rgb,vec3(.05,.31,.4),.22),c.a*(.42+.13*a)/sqrt(rough));
+    }`,
     }),
   );
   reflection.rotation.x = -Math.PI / 2;
@@ -279,8 +284,8 @@ export function renderer() {
       storm = weather === 'storm',
       sun = lighting(weather, now / 1000),
       night = sun < 0.45;
-    const flash = storm && !reduced.matches ? Math.max(0, 1 - (t % 13) / 0.36) ** 3 : 0;
-    canvas.closest<HTMLElement>('.map')!.style.setProperty('--flash', String(flash * 0.46));
+    const flash = storm && !reduced.matches ? lightning(t) : 0;
+
     sky.intensity = storm ? 1.1 + flash * 4 : 0.75 + sun * 1.05;
     light.intensity = storm ? 1.4 + flash * 6 : weather === 'fog' ? 0.9 : 1 + sun * 1.25;
     light.color.set(night ? 0x97baff : storm ? 0xbfdcff : 0xffefd6);
@@ -293,15 +298,11 @@ export function renderer() {
       const wave = Math.sin(((u + 0.36 * v) * 15) / Math.hypot(1, 0.36) - t * Math.sqrt(15 * 0.185) + 0.6);
       const cross = Math.sin(((v - 0.36 * u) * 24) / Math.hypot(1, 0.36) - t * Math.sqrt(24 * 0.185) + 2.8);
       const strength = storm ? 1.65 : 1;
-      const sink = info.sunk
-        ? reduced.matches
-          ? 1
-          : T.MathUtils.clamp((now - since - impactDelay) / 1080, 0, 1)
-        : 0;
-      o.group.position.y = (wave * 0.024 + cross * 0.013) * strength - sink * 0.64;
-      o.group.rotation.z = cross * 0.022 * strength + Math.sin(sink * Math.PI) * 0.21;
+      const sink = info.sunk ? (reduced.matches ? 1 : sinkingProgress(now - since)) : 0;
+      o.group.position.y = (wave * 0.024 + cross * 0.013) * strength - sink * 1.05;
+      o.group.rotation.z = cross * 0.022 * strength + Math.sin(sink * Math.PI) * 0.34;
       const wear = info.damage.filter(Boolean).length / info.ship.length;
-      o.group.rotation.x = wave * 0.066 * strength + sink * 0.24 + wear * 0.12;
+      o.group.rotation.x = wave * 0.066 * strength + sink * 0.52 + wear * 0.12;
       const shot = salvo;
       if (
         !reduced.matches &&
@@ -358,6 +359,7 @@ export function renderer() {
     for (const { object: o } of fleet.values()) o.water.visible = true;
     reflection.visible = shadows.visible = depth.visible = true;
     reflection.material.uniforms.clock.value = t;
+    reflection.material.uniforms.rough.value = storm ? 1.7 : 1;
     project(1);
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);
@@ -406,7 +408,7 @@ export function renderer() {
         fleet.set(key, entry);
         scene.add(entry.object.pivot);
       }
-      if (info.sinking) entry.since = performance.now();
+      if (info.sinking) entry.since = salvo?.fired ?? performance.now();
       entry.info = info;
       const o = entry.object;
       o.pivot.position.set(

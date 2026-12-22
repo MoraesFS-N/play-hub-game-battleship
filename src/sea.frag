@@ -3,7 +3,8 @@ precision highp float;
 uniform sampler2D ocean;
 uniform float time;
 uniform float rain;
-uniform vec3 strike;
+uniform vec3 strikes[4];
+uniform vec2 illumination;
 uniform mat2 oceanAxes;
 uniform vec2 oceanCenter;
 in vec2 uv;
@@ -37,16 +38,19 @@ void main() {
   swell(p, vec2(-.7, .5), 720., .021, .7, slope, offset);
   // Radial wave packets perturb both the sampled texture and its highlights.
   float crest = 0.;
-  if(strike.z>0. && strike.z<1.8){
+  for (int i=0; i<4; i++){
+    vec3 strike=strikes[i];
+    if(strike.z<=0.) continue;
     vec2 delta=waterUV-strike.xy;
     float r=length(delta);
     float front=r-.28*strike.z;
-    float envelope=exp(-front*front*410.)*(1.-smoothstep(.2,1.8,strike.z));
+    float envelope=exp(-front*front*410.)*(1.-smoothstep(.2,2.,strike.z));
     float ripple=sin(front*165.)*envelope;
     vec2 dir=delta/max(r,.001);
     offset+=dir*ripple*.008;
     slope+=dir*ripple*.42;
-    crest+=max(ripple,0.)*.34;
+    crest+=max(ripple,0.)*.42;
+    crest+=exp(-abs(front)*140.)*envelope*.4;
   }
   if(rain>0.){
     vec2 cell=waterUV*13.;
@@ -69,5 +73,10 @@ void main() {
   vec3 sea = mix(vec3(.025,.36,.42), vec3(.01,.09,.21), depth);
   sea += water * vec3(.22,.51,.56) * (.73 + .38 * dot(normal, light));
   sea += vec3(.66,.92,1.) * (glint * (1. - .65 * depth) + .15 * (detail.x - .32));
+  // A broken path of sunlight or moonlight, distorted by the same surface normals.
+  float road = uv.x - mix(.33,.72,illumination.x) + .15*(uv.y-.5) + .18*normal.x;
+  float shimmer = exp(-road*road*39.) * pow(max(0.,normal.z),24.);
+  sea += mix(vec3(.32,.65,1.),vec3(1.,.89,.61),illumination.x)*shimmer*(.12+glint);
+  sea += vec3(.58,.78,1.)*illumination.y*(.16+shimmer);
   color = vec4(sea + crest*vec3(.66,.9,1.), 1.);
 }
