@@ -54,14 +54,27 @@ export function addReport(
     const dialog = document.createElement('dialog');
     dialog.className = 'review';
     dialog.setAttribute('aria-label', 'Relatório de batalha');
-    dialog.innerHTML = `<form method="dialog"><strong>${match.state.draw ? 'Empate' : match.state.winner ? 'Vitória' : 'Derrota'} · ${size} × ${size}</strong><button>Fechar</button></form>
- <p>${seconds == null ? '' : Math.floor(seconds / 60) + ' min ' + (seconds % 60) + ' s · '}${stats.shots} disparos · ${stats.accuracy}% de precisão contra o rival</p>
- <p>Melhor sequência de acertos no rival: ${stats.best} · Fogo amigo: ${stats.friendly}</p>
- <p>Afundados: ${stats.destroyed}/${opponent.length} rivais · Sua frota restante: ${fleet.length - stats.lost}/${fleet.length}</p>
- <div class="review-map"></div><small>Sua frota em verde · Rival em laranja · Listras indicam sobreposição</small>
- <output></output><div class="review-controls"><button>Reproduzir</button><input aria-label="Disparo" type="range" min="0" max="${shots.length}" value="${shots.length}"></div>`;
+    const result = match.state.draw ? 'Empate' : match.state.winner ? 'Vitória' : 'Derrota';
+    dialog.innerHTML = `
+      <header class="review-head">
+        <span class="review-kicker">RELATÓRIO DE BATALHA</span>
+        <form method="dialog"><button class="review-close" aria-label="Fechar relatório">×</button></form>
+        <h2>${result}</h2>
+        <span class="review-subtitle">${size} × ${size} · ${seconds == null ? 'Duração indisponível' : Math.floor(seconds / 60) + ' min ' + (seconds % 60) + ' s'}</span>
+      </header>
+      <section class="review-stats" aria-label="Estatísticas da partida">
+        <article><b>${stats.accuracy}%</b><span>Precisão</span></article>
+        <article><b>${stats.shots}</b><span>Disparos</span></article>
+        <article><b>${stats.best}</b><span>Maior sequência</span></article>
+      </section>
+      <div class="review-section-title">REPLAY TÁTICO</div>
+      <div class="review-map"></div>
+      <div class="review-legend"><span><i class="legend-home"></i>Sua frota</span><span><i class="legend-away"></i>Frota inimiga</span><span><i class="legend-shot">×</i>Disparo</span></div>
+      <output class="review-progress" aria-live="polite"></output>
+      <div class="review-controls"><button class="review-play">▶ Reproduzir</button><input aria-label="Disparo" type="range" min="0" max="${shots.length}" value="${shots.length}"></div>
+      <p class="review-summary">${stats.destroyed}/${opponent.length} navios inimigos afundados <span>·</span> ${fleet.length - stats.lost}/${fleet.length} navios aliados restantes <span>·</span> ${stats.friendly} disparos na própria frota</p>`;
     const grid = dialog.querySelector<HTMLElement>('.review-map')!;
-    grid.style.gridTemplateColumns = 'repeat(' + size + ',1fr)';
+    grid.style.setProperty('--report-size', String(size));
     const home = positions(fleet),
       away = positions(opponent);
     const tiles = new Map<string, HTMLElement>();
@@ -75,12 +88,12 @@ export function addReport(
       tiles.set(key, tile);
     }
     const slider = dialog.querySelector('input')!,
-      play = dialog.querySelector<HTMLButtonElement>('.review-controls button')!;
+      play = dialog.querySelector<HTMLButtonElement>('.review-play')!;
     let timer: number | undefined;
     function pause() {
       window.clearInterval(timer);
       timer = undefined;
-      play.textContent = 'Reproduzir';
+      play.textContent = '▶ Reproduzir';
     }
     function draw() {
       const n = slider.valueAsNumber;
@@ -117,7 +130,7 @@ export function addReport(
       }
       if (slider.valueAsNumber === shots.length) slider.value = '0';
       draw();
-      play.textContent = 'Pausar';
+      play.textContent = 'Ⅱ Pausar';
       timer = window.setInterval(() => {
         slider.stepUp();
         draw();
@@ -130,7 +143,7 @@ export function addReport(
     if (actions) {
       const footer = document.createElement('footer');
       for (const [label, action] of [
-        ['Voltar ao catálogo', actions.exit],
+        ['← Catálogo', actions.exit],
         ['Revanche', actions.again],
       ] as const) {
         const item = document.createElement('button');
@@ -142,7 +155,7 @@ export function addReport(
         };
         footer.append(item);
       }
-      dialog.querySelector('form')!.after(footer);
+      dialog.append(footer);
     }
     document.body.append(dialog);
     draw();

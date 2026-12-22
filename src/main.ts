@@ -301,7 +301,7 @@ function render(): void {
   const picker = root.querySelector<HTMLSelectElement>('.scene')!;
   if (!root.querySelector('.sound')) picker.after(soundControl());
   root.querySelector('.exit')!.textContent = practice ? '← Sair do treino' : '← Voltar à sala';
-  picker.disabled = !practice;
+  picker.disabled = !practice && !!match && match.state.phase !== 'SETUP';
   picker.value = practice ? scene : (match?.options?.scene ?? 'day');
   if (!picker.value) picker.value = 'day';
   document.body.dataset.scene = picker.value;
