@@ -88,8 +88,46 @@ let launchFrom: number | undefined;
 let colors = standard;
 let deadline = 0;
 let clockTimer: number | undefined;
+function connectMatch(id: string, ticket: string) {
+  return gameClient('/api/battleship/' + (practice ? 'practice/' : 'game/') + id, ticket, (reason) => {
+    stopped = true;
+    stopLive?.();
+    window.clearTimeout(practiceTimer);
+    connectionError = reason;
+    render();
+  });
+}
+
+let announced: string | undefined;
+async function restartPractice() {
+  if (!practice || busy || stopped || match?.state.phase !== 'FINISHED') return;
+  busy = true;
+  message = 'Preparando a próxima partida…';
+  render();
+  try {
+    const start = gameClient('/api/battleship/practice', '', () => {});
+    const grant = await start<{ id: string; ticket: string; playerId: string }>(
+      '?boardSize=' + match.rules.boardSize,
+      {},
+    );
+    if (!grant.id || !grant.ticket || grant.playerId !== 'practice') throw Error();
+    request = connectMatch(grant.id, grant.ticket);
+    match = null;
+    horizontal = true;
+    message = 'Carregando o mapa…';
+    connectionError = '';
+    root.querySelector('.layout')?.replaceChildren();
+  } catch {
+    message = 'Não foi possível iniciar a revanche. Tente novamente ou saia do treino.';
+  } finally {
+    busy = false;
+    render();
+    if (!match) void refresh();
+  }
+}
+
 function receive(next: Match) {
-  if (!match || next.options?.roundId !== match.options?.roundId) {
+  if (!match || next.id !== match.id || next.options?.roundId !== match.options?.roundId) {
     ships = [];
     resetEffects();
     lastImpact = undefined;
@@ -263,7 +301,7 @@ function render(): void {
   const picker = root.querySelector<HTMLSelectElement>('.scene')!;
   if (!root.querySelector('.sound')) picker.after(soundControl());
   root.querySelector('.exit')!.textContent = practice ? '← Sair do treino' : '← Voltar à sala';
-  picker.disabled = !practice;
+  picker.disabled = !practice && !!match && match.state.phase !== 'SETUP';
   picker.value = practice ? scene : (match?.options?.scene ?? 'day');
   if (!picker.value) picker.value = 'day';
   document.body.dataset.scene = picker.value;
@@ -503,7 +541,40 @@ function render(): void {
       <div>Seus disparos <b>${state.outgoing.length}</b></div>
       <div>Tiros recebidos <b>${state.incoming.length}</b></div>
       <div>Inimigos afundados <b>${state.sunkOpponentShips?.length ?? 0}/${fleet.length}</b></div>`;
-    if (finished && current.report) addReport(details, current);
+    if (finished && practice && !stopped) {
+      const again = document.createElement('button');
+      again.className = 'primary';
+      again.textContent = 'Revanche';
+      again.disabled = busy;
+      again.onclick = () => void restartPractice();
+      details.append(again);
+    }
+    if (finished && current.report) {
+      const open = addReport(
+        details,
+        current,
+        practice && !stopped && !busy
+          ? {
+              again: () => void restartPractice(),
+              exit: () => root.querySelector<HTMLButtonElement>('.exit')!.click(),
+            }
+          : undefined,
+      );
+      if (practice && announced !== current.id) {
+        announced = current.id;
+        window.setTimeout(() => {
+          if (
+            match?.id === current.id &&
+            !busy &&
+            !stopped &&
+            !document.querySelector('.review') &&
+            !open.dataset.opened &&
+            open.isConnected
+          )
+            open.click();
+        }, 1400);
+      }
+    }
     if (isShared && !finished)
       details.insertAdjacentHTML(
         'beforeend',
@@ -531,17 +602,7 @@ async function bootstrap() {
       if (!value || value.type !== 'PLATFORM_INIT' || value.requestId !== requestId || initialized) return;
       initialized = true;
       practice = value.payload.playerId === 'practice';
-      request = gameClient(
-        '/api/battleship/' + (practice ? 'practice/' : 'game/') + value.payload.matchId,
-        value.payload.ticket,
-        (reason) => {
-          stopped = true;
-          stopLive?.();
-          window.clearTimeout(practiceTimer);
-          connectionError = reason;
-          render();
-        },
-      );
+      request = connectMatch(value.payload.matchId, value.payload.ticket);
       sendBridgeMessage(window.parent, location.origin, {
         protocolVersion: 1,
         type: 'GAME_INITIALIZED',

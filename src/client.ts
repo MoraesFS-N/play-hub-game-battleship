@@ -32,7 +32,7 @@ export function gameClient(base: string, ticket: string, stop: (reason: string) 
     const response = await fetch(base + path, {
       credentials: 'same-origin',
       cache: 'no-store',
-      headers: { ...auth, 'X-Game-Ticket': ticket },
+      headers: { ...auth, ...(ticket ? { 'X-Game-Ticket': ticket } : {}) },
       ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
     });
     if (response.status === 409) throw new RevisionConflict('A partida mudou. Atualizando o tabuleiro.');
