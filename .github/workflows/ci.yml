@@ -7,15 +7,12 @@ on:
 permissions:
   contents: read
 jobs:
-  verify:
+  public-tests:
     runs-on: ubuntu-latest
-    env:
-      has_sdk: ${{ secrets.SDK_READ_TOKEN != '' }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: ${{ env.has_sdk == 'true' }}
-          token: ${{ secrets.SDK_READ_TOKEN || github.token }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -23,14 +20,51 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint && npm run format:check
-      - if: env.has_sdk == 'true'
-        run: npm ci --prefix sdk && npm run check --prefix sdk && npm test && npm run build
-      - if: env.has_sdk != 'true'
+      - run: npm test -- --exclude src/manifest.test.ts --passWithNoTests
+      - name: Manifest and package
         run: |
-          echo "::warning::Private SDK unavailable. Verify full build locally before merging."
-          npm test -- --exclude src/main.ts
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import manifest from './public/game.json' with { type: 'json' };
+          import pkg from './package.json' with { type: 'json' };
+          assert.equal(pkg.name, '@play-hub/' + manifest.id);
+          assert.equal(pkg.version, manifest.version);
+          assert.equal(manifest.protocolVersion, 1);
+          JS
+  full-build:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: public-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Locate private SDK
+        id: sdk
+        env:
+          CONFIGURED: ${{ secrets.SDK_READ_TOKEN != '' }}
+        run: |
+          if [ "$CONFIGURED" != true ]; then
+            echo "::error::Set SDK_READ_TOKEN with read-only access to play-hub-game-sdk to validate the release."
+            exit 1
+          fi
+          echo "sha=$(git rev-parse HEAD:sdk)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: MoraesFS-N/play-hub-game-sdk
+          ref: ${{ steps.sdk.outputs.sha }}
+          path: sdk
+          token: ${{ secrets.SDK_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm ci --prefix sdk && npm run check --prefix sdk
+      - run: npm test && npm run build
       - uses: actions/upload-artifact@v4
-        if: env.has_sdk == 'true'
         with:
           name: game-${{ github.sha }}
           path: dist/
